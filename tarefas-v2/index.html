@@ -10,7 +10,7 @@ function setUnit(value){if(!Object.hasOwn(units,value))return;unit=value;try{loc
 document.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>setUnit(b.dataset.unit));setUnit(unit);
 const format=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});let previous='';
 const monthFormat=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric'});
-const MIN_YEAR=1995,MAX_YEAR=2065,NAV_KEY='relogio-experimental-navigation-v1';
+const MIN_YEAR=1995,MAX_YEAR=2095,NAV_KEY='relogio-experimental-navigation-v1';
 let currentDate=new Date(),viewYear=Math.min(MAX_YEAR,Math.max(MIN_YEAR,currentDate.getFullYear())),viewMonth=currentDate.getMonth(),selectedDate=null,level="years",activeTab='clock',yearScroll=null;
 function validateNavigation(raw,now){const year=raw?.year,month=raw?.month,day=raw?.day;if(!Number.isInteger(year)||year<MIN_YEAR||year>MAX_YEAR||!Number.isInteger(month)||month<0||month>11||!['years','months','days','day'].includes(raw?.level))return null;if(raw.level==='day'&&(!Number.isInteger(day)||day<1||day>new Date(year,month+1,0).getDate()))return null;return {year,month,day:raw.level==='day'?day:null,level:raw.level,tab:raw.tab==='settings'?'settings':'clock',scroll:Number.isFinite(raw.scroll)&&raw.scroll>=0?raw.scroll:null}}
 try{const saved=validateNavigation(JSON.parse(localStorage.getItem(NAV_KEY)||'null'),currentDate);if(saved){viewYear=saved.year;viewMonth=saved.month;level=saved.level;activeTab=saved.tab;yearScroll=saved.scroll;if(level==='day')selectedDate=new Date(viewYear,viewMonth,saved.day)}}catch(e){}
