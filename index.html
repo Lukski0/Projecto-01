@@ -50,6 +50,7 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}main.running{p
 .sheet-edit{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;text-align:left;margin-bottom:8px}
 .sheet-edit svg{width:20px;height:20px;flex:none;color:var(--muted)}
 .sheet-meta{white-space:pre-wrap}
+header h1{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -62,10 +63,7 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}main.running{p
 </header>
 <section id="home" aria-label="Atividades"><ul id="activities"></ul><p id="empty">Nenhuma atividade.</p></section>
 <section id="records" hidden aria-label="Registros gerais"><div id="recordList"></div><p id="recordsEmpty" class="empty-records">Nenhum registro.</p></section>
-<section id="detail" hidden aria-label="Detalhes da atividade">
-<h2 id="detailName"></h2><p id="detailDescription"></p>
-<div class="actions"><button id="edit" type="button">Editar</button><button id="remove" type="button" class="delete">Excluir</button></div>
-</section>
+<section id="detail" hidden aria-label="Detalhes da atividade"></section>
 <section id="editor" hidden aria-label="Formulário de atividade">
 <form id="form">
 <label>Nome<input id="name" required maxlength="500" autocomplete="off" placeholder="Nome da atividade"></label>
@@ -169,16 +167,14 @@ function notify(message){$('notice').hidden=!message;$('notice').textContent=mes
 function load(){try{const raw=localStorage.getItem(key);if(raw!==null){const saved=JSON.parse(raw);if(Array.isArray(saved))activities=saved.filter(a=>a&&typeof a.id==='string'&&typeof a.name==='string').map(a=>({id:a.id,name:a.name,description:typeof a.description==='string'?a.description:''}));}else{const old=JSON.parse(localStorage.getItem('timetakers-task-lab-v1')||'[]');if(Array.isArray(old)){activities=old.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').map(t=>({id:t.id,name:t.name,description:''}));save();}}}catch(e){notify('Não foi possível ler os dados salvos.');}}
 function save(){try{localStorage.setItem(key,JSON.stringify(activities));notify('');}catch(e){notify('Não foi possível salvar neste navegador. As alterações podem ser perdidas.');}}
 function selected(){return activities.find(a=>a.id===selectedId);}
-function show(next){view=next;$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('detail').hidden=next!=='detail';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='detail'?'Atividade':editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'],['recordsTab',next==='records']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();if(next==='detail'){const a=selected();if(!a){show('home');return;}$('detailName').textContent=a.name;$('detailDescription').textContent=a.description;$('detailDescription').hidden=!a.description;$('remove').disabled=tracking.active?.activityId===a.id;$('remove').title=$('remove').disabled?'Finalize a medição antes de excluir.':'';}updateTimer();}
+function show(next){view=next;$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('detail').hidden=next!=='detail';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='detail'?(selected()?.name||'Atividade'):editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'],['recordsTab',next==='records']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();if(next==='detail'&&!selected()){show('home');return;}updateTimer();}
 function renderList(){$('activities').replaceChildren();$('empty').hidden=activities.length>0;for(const a of activities){const li=document.createElement('li');const b=document.createElement('button');b.type='button';b.className='activity';b.innerHTML='<svg class="dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';b.querySelector('span').textContent=a.name;b.setAttribute('aria-label',a.name+'. Toque para ver detalhes; pressione e segure para opções.');b.setAttribute('aria-haspopup','dialog');attachLongPress(b,()=>openActivityMenu(a.id),()=>{selectedId=a.id;show('detail');});const running=tracking.active?.activityId===a.id;li.className='activity-row'+(running?' is-running':'');const play=document.createElement('button');play.type='button';play.className='icon play';play.innerHTML=running?stopIcon:playIcon;play.disabled=!!tracking.active&&!running;play.setAttribute('aria-label',(running?'Finalizar ':'Iniciar ')+a.name);play.addEventListener('click',()=>running?finishActivity():startActivity(a));li.append(b,play);$('activities').append(li);}}
-function openEditor(a=null,returnTo=a?'detail':'home'){editorReturn=returnTo;editingId=a?a.id:null;$('name').value=a?a.name:'';$('name').setCustomValidity('');$('description').value=a?a.description:'';show('editor');$('name').focus();}
+function openEditor(a=null,returnTo='home'){editorReturn=returnTo;editingId=a?a.id:null;$('name').value=a?a.name:'';$('name').setCustomValidity('');$('description').value=a?a.description:'';show('editor');$('name').focus();}
 $('add').addEventListener('click',()=>openEditor());
-$('edit').addEventListener('click',()=>{const a=selected();if(a)openEditor(a);});
 $('back').addEventListener('click',()=>{if(view==='editor'&&editingId!==null)show(editorReturn);else{selectedId=null;show('home');}});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
 $('form').addEventListener('submit',e=>{e.preventDefault();const name=$('name').value.trim(),description=$('description').value.trim();if(!name){$('name').setCustomValidity('Informe o nome da atividade.');$('name').reportValidity();return;}if(editingId===null){const id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);activities.push({id,name,description});save();selectedId=null;show('home');}else{const a=activities.find(x=>x.id===editingId);if(a){a.name=name;a.description=description;selectedId=a.id;save();show(editorReturn);}else show('home');}});
 function deleteActivity(id){const a=activities.find(x=>x.id===id);if(!a||tracking.active?.activityId===id)return false;if(!window.confirm('Excluir esta atividade? Os registros existentes serão preservados.'))return false;const next=activities.filter(x=>x.id!==id);try{localStorage.setItem(key,JSON.stringify(next));}catch(e){notify('Não foi possível excluir a atividade. Tente novamente.');return false;}activities=next;selectedId=null;notify('');return true;}
-$('remove').addEventListener('click',()=>{if(deleteActivity(selectedId))show('home');});
 $('closeActivityMenu').addEventListener('click',()=>$('activityMenu').close());
 $('activityMenu').addEventListener('click',e=>{if(e.target===$('activityMenu'))$('activityMenu').close();});
 $('activityMenu').addEventListener('close',()=>{if(!$('activityMenu').open)menuActivityId=null;});
