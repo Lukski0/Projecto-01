@@ -15,6 +15,35 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}main.running{p
 .active-timer{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:9px}.timer-copy{flex:1;min-width:0}.timer-caption{font-size:11px;color:var(--muted);margin-bottom:3px}.timer-name{font-size:14px;overflow-wrap:anywhere}.timer-value{font-size:clamp(24px,6vw,32px);font-variant-numeric:tabular-nums;font-feature-settings:"tnum";line-height:1.25;font-weight:500;white-space:nowrap}.timer-value .highlight{color:var(--accent)}.finish{color:var(--accent);border-color:var(--accent);flex:none}
 .record-day{color:var(--muted);font-size:12px;font-weight:500;margin:20px 0 8px}.record-day:first-child{margin-top:0}.record-row{display:flex;align-items:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}.record-copy{flex:1;min-width:0}.record-name{font-size:15px;overflow-wrap:anywhere}.record-time{font-size:12px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.record-duration{font-size:15px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}.empty-records{font-size:13px;color:var(--muted);text-align:center;margin:36px 0}button:disabled{cursor:default;opacity:.45}
 @media(max-width:360px){main{padding-left:12px;padding-right:12px}.dock{padding-left:12px;padding-right:12px}.record-row{padding:10px}.record-duration{font-size:14px}}
+
+/* Registros: um cartão por dia, com total e linhas discretas. */
+.record-group{margin:0 0 20px}
+.record-group-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 3px 9px}
+.record-day{margin:0;color:var(--fg);font-size:15px;font-weight:600;line-height:1.35}
+.record-date{display:block;margin-top:3px;font-size:11px;font-weight:400;color:var(--muted)}
+.record-total{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.record-card{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.record-row{width:100%;display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:4px 10px;margin:0;padding:13px 0;border:0;border-radius:0;text-align:left;min-height:65px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;cursor:pointer}
+.record-row+.record-row{border-top:1px solid var(--line)}
+.record-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);grid-row:1}
+.record-name{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.record-duration{grid-column:3;grid-row:1;color:var(--fg);font-size:15px;text-align:right}
+.record-time{grid-column:2/4;grid-row:2;text-align:right;margin:0;line-height:1.4;font-size:12px}
+.record-row:focus-visible{outline-offset:-2px;border-radius:5px}
+.record-row.holding{background:var(--hover)}
+.record-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,540px);max-width:100%;max-height:85dvh;border-radius:20px 20px 0 0;border:1px solid var(--line);border-bottom:0;padding:0;overflow:auto}
+.record-sheet-inner{padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet-handle{width:34px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+.sheet-header{display:flex;align-items:center;gap:10px;padding:4px 0 14px}
+.sheet-header .record-dot{flex:none}
+.sheet-copy{flex:1;min-width:0}
+.sheet-title{font-size:16px;font-weight:600;overflow-wrap:anywhere;margin:0 0 4px}
+.sheet-meta{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sheet-close{border:0;flex:none;color:var(--muted)}
+.sheet-delete{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;color:#b74949;text-align:left}
+.sheet-delete svg{width:20px;height:20px;flex:none}
+@media(prefers-color-scheme:dark){.sheet-delete{color:#ef9292}}
+@media(max-width:360px){.record-card{padding:0 10px}.record-row{gap:4px 7px}.record-name,.record-duration{font-size:14px}}
 </style>
 </head>
 <body>
@@ -39,6 +68,13 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}main.running{p
 </form>
 </section>
 <dialog id="infoDialog" aria-labelledby="infoTitle"><div class="info-head"><h2 id="infoTitle">O que é uma atividade?</h2><button id="closeInfo" class="icon" type="button" aria-label="Fechar">×</button></div><div class="info-copy"><p><strong>Atividade é aquilo que fazemos durante uma parcela do nosso tempo.</strong></p><p>Pode ser uma obrigação, uma necessidade, um lazer ou um descanso. Não precisa ter uma finalidade produtiva, prazo ou conclusão definitiva.</p><p><strong>Exemplos práticos:</strong></p><ul><li>Dormir ou descansar.</li><li>Trabalhar ou estudar.</li><li>Ler ou tocar violão.</li><li>Assistir TV ou jogar.</li><li>Comer ou tomar banho.</li></ul><p>Uma atividade também pode ser algo que desejamos reduzir ou deixar de fazer. A atividade é o que fazemos; o objetivo é o que queremos alcançar.</p></div></dialog>
+<dialog id="recordMenu" class="record-sheet" aria-labelledby="recordMenuName">
+  <div class="record-sheet-inner">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header"><span class="record-dot" aria-hidden="true"></span><div class="sheet-copy"><h2 class="sheet-title" id="recordMenuName"></h2><div class="sheet-meta" id="recordMenuMeta"></div></div><button type="button" id="closeRecordMenu" class="icon sheet-close" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <button id="deleteRecord" type="button" class="sheet-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Excluir registro</button>
+  </div>
+</dialog>
 <p id="notice" role="status" hidden></p>
 </main>
 <div class="dock">
@@ -70,7 +106,43 @@ function finishActivity(){const a=tracking.active;if(!a)return;const end=Date.no
 function updateTimer(){const a=tracking.active;$('activeTimer').hidden=!a;document.querySelector('main').classList.toggle('running',!!a);if(!a)return;$('timerName').textContent=activityName(a);const elapsed=Math.max(0,Date.now()-a.start),s=Math.floor(elapsed/1000),parts=formatDuration(elapsed).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
 const dateFormat=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}),timeFormat=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function dayKey(ms){const d=new Date(ms);return [d.getFullYear(),d.getMonth(),d.getDate()].join('-');}
-function renderRecords(){const list=$('recordList');list.replaceChildren();$('recordsEmpty').hidden=tracking.records.length>0;let lastDay=null;for(const r of [...tracking.records].sort((a,b)=>b.start-a.start||b.end-a.end)){const day=dayKey(r.start);if(day!==lastDay){const h=document.createElement('h2');h.className='record-day';h.textContent=dateFormat.format(new Date(r.start));list.append(h);lastDay=day;}const row=document.createElement('div');row.className='record-row';const copy=document.createElement('div');copy.className='record-copy';const name=document.createElement('div');name.className='record-name';name.textContent=activityName(r);const time=document.createElement('div');time.className='record-time';time.textContent=timeFormat.format(new Date(r.start))+' – '+(dayKey(r.end)!==day?dateFormat.format(new Date(r.end))+' · ':'')+timeFormat.format(new Date(r.end));const duration=document.createElement('span');duration.className='record-duration';duration.textContent=formatDuration(r.end-r.start);copy.append(name,time);row.append(copy,duration);list.append(row);}}
+let menuRecordId=null, renderedDay=null;
+const shortDate=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+function relativeDay(ms,now=new Date()){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);return dayKey(ms)===dayKey(now)?'Hoje':dayKey(ms)===dayKey(yesterday)?'Ontem':dateFormat.format(new Date(ms));}
+function recordRange(r){return timeFormat.format(new Date(r.start))+' – '+(dayKey(r.end)!==dayKey(r.start)?shortDate.format(new Date(r.end))+' · ':'')+timeFormat.format(new Date(r.end));}
+function openRecordMenu(id){const r=tracking.records.find(x=>x.id===id),dialog=$('recordMenu');if(!r||dialog.open)return;menuRecordId=id;$('recordMenuName').textContent=activityName(r);$('recordMenuMeta').textContent=formatDuration(r.end-r.start)+' · '+recordRange(r)+' · '+relativeDay(r.start);dialog.showModal();}
+function attachRecordMenu(row,id){
+  let timer=null,origin=null;
+  const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;origin=null;row.classList.remove('holding');};
+  row.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();origin={x:e.clientX,y:e.clientY,id:e.pointerId};row.classList.add('holding');timer=setTimeout(()=>{cancel();if(row.isConnected)openRecordMenu(id);},500);});
+  row.addEventListener('pointermove',e=>{if(origin&&e.pointerId===origin.id&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>10)cancel();});
+  for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])row.addEventListener(type,cancel);
+  row.addEventListener('contextmenu',e=>{e.preventDefault();cancel();openRecordMenu(id);});
+  // Enter/Space e tecnologias assistivas podem abrir o mesmo menu sem toque prolongado.
+  row.addEventListener('click',e=>{if(e.detail===0){cancel();openRecordMenu(id);}});
+}
+function groupRecords(records){const groups=new Map();for(const r of [...records].sort((a,b)=>b.start-a.start||b.end-a.end)){const day=dayKey(r.start);if(!groups.has(day))groups.set(day,{start:r.start,total:0,records:[]});const g=groups.get(day);g.records.push(r);g.total+=r.end-r.start;}return [...groups.values()];}
+function renderRecords(){
+  const list=$('recordList');list.replaceChildren();$('recordsEmpty').hidden=tracking.records.length>0;const now=new Date();renderedDay=dayKey(now);
+  for(const g of groupRecords(tracking.records)){
+    const section=document.createElement('section');section.className='record-group';
+    const header=document.createElement('div');header.className='record-group-header';
+    const heading=document.createElement('h2');heading.className='record-day';const relative=relativeDay(g.start,now);heading.textContent=relative;
+    if(relative==='Hoje'||relative==='Ontem'){const date=document.createElement('span');date.className='record-date';date.textContent=shortDate.format(new Date(g.start));heading.append(date);}
+    const total=document.createElement('span');total.className='record-total';total.textContent=formatDuration(g.total);total.setAttribute('aria-label','Tempo total: '+total.textContent);
+    header.append(heading,total);const card=document.createElement('div');card.className='record-card';
+    for(const r of g.records){
+      const row=document.createElement('button');row.type='button';row.className='record-row';row.setAttribute('aria-haspopup','dialog');row.setAttribute('aria-label',activityName(r)+', '+formatDuration(r.end-r.start)+', '+recordRange(r)+'. Pressione e segure para opções.');
+      const dot=document.createElement('span');dot.className='record-dot';dot.setAttribute('aria-hidden','true');
+      const name=document.createElement('span');name.className='record-name';name.textContent=activityName(r);
+      const duration=document.createElement('span');duration.className='record-duration';duration.textContent=formatDuration(r.end-r.start);
+      const time=document.createElement('span');time.className='record-time';time.textContent=recordRange(r);
+      row.append(dot,name,duration,time);attachRecordMenu(row,r.id);card.append(row);
+    }
+    section.append(header,card);list.append(section);
+  }
+}
+
 function notify(message){$('notice').hidden=!message;$('notice').textContent=message;}
 function load(){try{const raw=localStorage.getItem(key);if(raw!==null){const saved=JSON.parse(raw);if(Array.isArray(saved))activities=saved.filter(a=>a&&typeof a.id==='string'&&typeof a.name==='string').map(a=>({id:a.id,name:a.name,description:typeof a.description==='string'?a.description:''}));}else{const old=JSON.parse(localStorage.getItem('timetakers-task-lab-v1')||'[]');if(Array.isArray(old)){activities=old.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').map(t=>({id:t.id,name:t.name,description:''}));save();}}}catch(e){notify('Não foi possível ler os dados salvos.');}}
 function save(){try{localStorage.setItem(key,JSON.stringify(activities));notify('');}catch(e){notify('Não foi possível salvar neste navegador. As alterações podem ser perdidas.');}}
@@ -89,9 +161,13 @@ $('closeInfo').addEventListener('click',()=>$('infoDialog').close());
 $('activitiesTab').addEventListener('click',()=>show('home'));
 $('recordsTab').addEventListener('click',()=>show('records'));
 $('finish').addEventListener('click',()=>{finishActivity();if(view==='detail')show('detail');});
+$('closeRecordMenu').addEventListener('click',()=>$('recordMenu').close());
+$('recordMenu').addEventListener('click',e=>{if(e.target===$('recordMenu'))$('recordMenu').close();});
+$('recordMenu').addEventListener('close',()=>{menuRecordId=null;});
+$('deleteRecord').addEventListener('click',()=>{const id=menuRecordId;if(!tracking.records.some(r=>r.id===id)){$('recordMenu').close();return;}if(!window.confirm('Excluir este registro permanentemente?'))return;if(storeTracking({...tracking,records:tracking.records.filter(r=>r.id!==id)})){$('recordMenu').close();renderRecords();}else{$('recordMenu').close();}});
 load();readTracking();show('home');
-setInterval(updateTimer,200);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateTimer();});
+setInterval(()=>{updateTimer();if(view==='records'&&renderedDay!==dayKey(Date.now()))renderRecords();},200);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimer();if(view==='records'&&renderedDay!==dayKey(Date.now()))renderRecords();}});
 window.addEventListener('storage',e=>{if(e.key===trackingKey){readTracking();show(view);}});
 </script>
 </body>
