@@ -44,6 +44,12 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}main.running{p
 .sheet-delete svg{width:20px;height:20px;flex:none}
 @media(prefers-color-scheme:dark){.sheet-delete{color:#ef9292}}
 @media(max-width:360px){.record-card{padding:0 10px}.record-row{gap:4px 7px}.record-name,.record-duration{font-size:14px}}
+
+.activity-row .activity{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.activity-row .activity.holding{background:var(--hover)}
+.sheet-edit{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:10px;text-align:left;margin-bottom:8px}
+.sheet-edit svg{width:20px;height:20px;flex:none;color:var(--muted)}
+.sheet-meta{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -73,6 +79,14 @@ main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}main.running{p
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header"><span class="record-dot" aria-hidden="true"></span><div class="sheet-copy"><h2 class="sheet-title" id="recordMenuName"></h2><div class="sheet-meta" id="recordMenuMeta"></div></div><button type="button" id="closeRecordMenu" class="icon sheet-close" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <button id="deleteRecord" type="button" class="sheet-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Excluir registro</button>
+  </div>
+</dialog>
+<dialog id="activityMenu" class="record-sheet" aria-labelledby="activityMenuName">
+  <div class="record-sheet-inner">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header"><span class="record-dot" aria-hidden="true"></span><div class="sheet-copy"><h2 class="sheet-title" id="activityMenuName"></h2><div class="sheet-meta" id="activityMenuMeta" hidden></div></div><button type="button" id="closeActivityMenu" class="icon sheet-close" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <button id="editActivityMenu" type="button" class="sheet-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>Editar atividade</button>
+    <button id="deleteActivityMenu" type="button" class="sheet-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Excluir atividade</button>
   </div>
 </dialog>
 <p id="notice" role="status" hidden></p>
@@ -106,20 +120,28 @@ function finishActivity(){const a=tracking.active;if(!a)return;const end=Date.no
 function updateTimer(){const a=tracking.active;$('activeTimer').hidden=!a;document.querySelector('main').classList.toggle('running',!!a);if(!a)return;$('timerName').textContent=activityName(a);const elapsed=Math.max(0,Date.now()-a.start),s=Math.floor(elapsed/1000),parts=formatDuration(elapsed).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
 const dateFormat=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}),timeFormat=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function dayKey(ms){const d=new Date(ms);return [d.getFullYear(),d.getMonth(),d.getDate()].join('-');}
-let menuRecordId=null, renderedDay=null;
+let menuRecordId=null, menuActivityId=null, renderedDay=null, editorReturn='home';
 const shortDate=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
 function relativeDay(ms,now=new Date()){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);return dayKey(ms)===dayKey(now)?'Hoje':dayKey(ms)===dayKey(yesterday)?'Ontem':dateFormat.format(new Date(ms));}
 function recordRange(r){return timeFormat.format(new Date(r.start))+' – '+(dayKey(r.end)!==dayKey(r.start)?shortDate.format(new Date(r.end))+' · ':'')+timeFormat.format(new Date(r.end));}
 function openRecordMenu(id){const r=tracking.records.find(x=>x.id===id),dialog=$('recordMenu');if(!r||dialog.open)return;menuRecordId=id;$('recordMenuName').textContent=activityName(r);$('recordMenuMeta').textContent=formatDuration(r.end-r.start)+' · '+recordRange(r)+' · '+relativeDay(r.start);dialog.showModal();}
-function attachRecordMenu(row,id){
-  let timer=null,origin=null;
+function attachLongPress(row,open,shortClick=null){
+  let timer=null,origin=null,suppressed=false;
   const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;origin=null;row.classList.remove('holding');};
-  row.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();origin={x:e.clientX,y:e.clientY,id:e.pointerId};row.classList.add('holding');timer=setTimeout(()=>{cancel();if(row.isConnected)openRecordMenu(id);},500);});
-  row.addEventListener('pointermove',e=>{if(origin&&e.pointerId===origin.id&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>10)cancel();});
+  const fire=()=>{cancel();suppressed=true;if(row.isConnected)open();};
+  row.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();suppressed=false;origin={x:e.clientX,y:e.clientY,id:e.pointerId};row.classList.add('holding');timer=setTimeout(fire,500);});
+  row.addEventListener('pointermove',e=>{if(origin&&e.pointerId===origin.id&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)>10){suppressed=true;cancel();}});
   for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])row.addEventListener(type,cancel);
-  row.addEventListener('contextmenu',e=>{e.preventDefault();cancel();openRecordMenu(id);});
-  // Enter/Space e tecnologias assistivas podem abrir o mesmo menu sem toque prolongado.
-  row.addEventListener('click',e=>{if(e.detail===0){cancel();openRecordMenu(id);}});
+  row.addEventListener('contextmenu',e=>{e.preventDefault();if(!suppressed)fire();});
+  row.addEventListener('click',e=>{if(e.detail===0){cancel();if(shortClick)shortClick();else open();return;}if(suppressed){e.preventDefault();e.stopPropagation();return;}if(shortClick)shortClick();});
+  row.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();open();}});
+}
+function attachRecordMenu(row,id){attachLongPress(row,()=>openRecordMenu(id));}
+function openActivityMenu(id){
+  const a=activities.find(x=>x.id===id),dialog=$('activityMenu');if(!a||dialog.open)return;
+  menuActivityId=id;$('activityMenuName').textContent=a.name;$('activityMenuMeta').textContent=a.description;$('activityMenuMeta').hidden=!a.description;
+  const running=tracking.active?.activityId===id;$('deleteActivityMenu').disabled=running;$('deleteActivityMenu').title=running?'Finalize a medição antes de excluir.':'';
+  dialog.showModal();
 }
 function groupRecords(records){const groups=new Map();for(const r of [...records].sort((a,b)=>b.start-a.start||b.end-a.end)){const day=dayKey(r.start);if(!groups.has(day))groups.set(day,{start:r.start,total:0,records:[]});const g=groups.get(day);g.records.push(r);g.total+=r.end-r.start;}return [...groups.values()];}
 function renderRecords(){
@@ -148,14 +170,21 @@ function load(){try{const raw=localStorage.getItem(key);if(raw!==null){const sav
 function save(){try{localStorage.setItem(key,JSON.stringify(activities));notify('');}catch(e){notify('Não foi possível salvar neste navegador. As alterações podem ser perdidas.');}}
 function selected(){return activities.find(a=>a.id===selectedId);}
 function show(next){view=next;$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('detail').hidden=next!=='detail';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='detail'?'Atividade':editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'],['recordsTab',next==='records']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();if(next==='detail'){const a=selected();if(!a){show('home');return;}$('detailName').textContent=a.name;$('detailDescription').textContent=a.description;$('detailDescription').hidden=!a.description;$('remove').disabled=tracking.active?.activityId===a.id;$('remove').title=$('remove').disabled?'Finalize a medição antes de excluir.':'';}updateTimer();}
-function renderList(){$('activities').replaceChildren();$('empty').hidden=activities.length>0;for(const a of activities){const li=document.createElement('li');const b=document.createElement('button');b.type='button';b.className='activity';b.innerHTML='<svg class="dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';b.querySelector('span').textContent=a.name;b.addEventListener('click',()=>{selectedId=a.id;show('detail');});const running=tracking.active?.activityId===a.id;li.className='activity-row'+(running?' is-running':'');const play=document.createElement('button');play.type='button';play.className='icon play';play.innerHTML=running?stopIcon:playIcon;play.disabled=!!tracking.active&&!running;play.setAttribute('aria-label',(running?'Finalizar ':'Iniciar ')+a.name);play.addEventListener('click',()=>running?finishActivity():startActivity(a));li.append(b,play);$('activities').append(li);}}
-function openEditor(a=null){editingId=a?a.id:null;$('name').value=a?a.name:'';$('name').setCustomValidity('');$('description').value=a?a.description:'';show('editor');$('name').focus();}
+function renderList(){$('activities').replaceChildren();$('empty').hidden=activities.length>0;for(const a of activities){const li=document.createElement('li');const b=document.createElement('button');b.type='button';b.className='activity';b.innerHTML='<svg class="dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg><span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';b.querySelector('span').textContent=a.name;b.setAttribute('aria-label',a.name+'. Toque para ver detalhes; pressione e segure para opções.');b.setAttribute('aria-haspopup','dialog');attachLongPress(b,()=>openActivityMenu(a.id),()=>{selectedId=a.id;show('detail');});const running=tracking.active?.activityId===a.id;li.className='activity-row'+(running?' is-running':'');const play=document.createElement('button');play.type='button';play.className='icon play';play.innerHTML=running?stopIcon:playIcon;play.disabled=!!tracking.active&&!running;play.setAttribute('aria-label',(running?'Finalizar ':'Iniciar ')+a.name);play.addEventListener('click',()=>running?finishActivity():startActivity(a));li.append(b,play);$('activities').append(li);}}
+function openEditor(a=null,returnTo=a?'detail':'home'){editorReturn=returnTo;editingId=a?a.id:null;$('name').value=a?a.name:'';$('name').setCustomValidity('');$('description').value=a?a.description:'';show('editor');$('name').focus();}
 $('add').addEventListener('click',()=>openEditor());
 $('edit').addEventListener('click',()=>{const a=selected();if(a)openEditor(a);});
-$('back').addEventListener('click',()=>{if(view==='editor'&&editingId!==null)show('detail');else{selectedId=null;show('home');}});
+$('back').addEventListener('click',()=>{if(view==='editor'&&editingId!==null)show(editorReturn);else{selectedId=null;show('home');}});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
-$('form').addEventListener('submit',e=>{e.preventDefault();const name=$('name').value.trim(),description=$('description').value.trim();if(!name){$('name').setCustomValidity('Informe o nome da atividade.');$('name').reportValidity();return;}if(editingId===null){const id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);activities.push({id,name,description});save();selectedId=null;show('home');}else{const a=activities.find(x=>x.id===editingId);if(a){a.name=name;a.description=description;selectedId=a.id;save();show('detail');}else show('home');}});
-$('remove').addEventListener('click',()=>{const a=selected();if(a&&tracking.active?.activityId!==a.id&&window.confirm('Excluir esta atividade? Os registros existentes serão preservados.')){activities=activities.filter(x=>x.id!==a.id);selectedId=null;save();show('home');}});
+$('form').addEventListener('submit',e=>{e.preventDefault();const name=$('name').value.trim(),description=$('description').value.trim();if(!name){$('name').setCustomValidity('Informe o nome da atividade.');$('name').reportValidity();return;}if(editingId===null){const id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);activities.push({id,name,description});save();selectedId=null;show('home');}else{const a=activities.find(x=>x.id===editingId);if(a){a.name=name;a.description=description;selectedId=a.id;save();show(editorReturn);}else show('home');}});
+function deleteActivity(id){const a=activities.find(x=>x.id===id);if(!a||tracking.active?.activityId===id)return false;if(!window.confirm('Excluir esta atividade? Os registros existentes serão preservados.'))return false;const next=activities.filter(x=>x.id!==id);try{localStorage.setItem(key,JSON.stringify(next));}catch(e){notify('Não foi possível excluir a atividade. Tente novamente.');return false;}activities=next;selectedId=null;notify('');return true;}
+$('remove').addEventListener('click',()=>{if(deleteActivity(selectedId))show('home');});
+$('closeActivityMenu').addEventListener('click',()=>$('activityMenu').close());
+$('activityMenu').addEventListener('click',e=>{if(e.target===$('activityMenu'))$('activityMenu').close();});
+$('activityMenu').addEventListener('close',()=>{if(!$('activityMenu').open)menuActivityId=null;});
+$('editActivityMenu').addEventListener('click',()=>{const a=activities.find(x=>x.id===menuActivityId);$('activityMenu').close();if(a){selectedId=a.id;openEditor(a,'home');}});
+$('deleteActivityMenu').addEventListener('click',()=>{if(deleteActivity(menuActivityId)){$('activityMenu').close();show('home');}});
+
 $('info').addEventListener('click',()=>$('infoDialog').showModal());
 $('closeInfo').addEventListener('click',()=>$('infoDialog').close());
 $('activitiesTab').addEventListener('click',()=>show('home'));
