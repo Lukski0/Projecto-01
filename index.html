@@ -204,6 +204,21 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .detail-tabs button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;font-size:14px;color:var(--muted);padding:12px 6px}
 .detail-tabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
 #detailOverview{min-height:160px}
+
+.overview-period{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin:0 0 18px}
+.overview-period span{font-variant-numeric:tabular-nums}
+.overview-metrics{display:flex;flex-wrap:wrap;gap:20px 12px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.overview-metrics>div{flex:1;min-width:110px;display:grid;gap:6px}
+.overview-metrics span{font-size:12px;color:var(--muted)}
+.overview-metrics strong{font-size:23px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.overview-consistency{padding-top:20px}
+.overview-consistency h3{font-size:15px;font-weight:600;margin:0 0 16px}
+.overview-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.overview-day{display:grid;justify-items:center;gap:8px;color:var(--muted);font-size:11px}
+.overview-square{width:100%;max-width:42px;aspect-ratio:1;border:1px solid var(--line);border-radius:7px;display:grid;place-items:center;background:var(--hover);font-size:17px}
+.overview-square.done{background:var(--accent);border-color:var(--accent);color:white}
+.overview-square.today{outline:1px solid var(--accent);outline-offset:2px}
+#overviewSummary{font-size:12px;color:var(--muted);margin:16px 0 0}
 </style>
 </head>
 <body>
@@ -219,7 +234,11 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 <section id="activityDetail" hidden aria-label="Atividade">
 <div class="detail-head"><span class="detail-symbol" aria-hidden="true"><span></span></span><div class="detail-main"><h2 id="activityDetailName"></h2><button id="detailMeasurement" type="button"></button></div><button id="detailPlay" class="icon detail-play" type="button" aria-label="Iniciar"></button></div>
 <div class="detail-tabs" role="tablist" aria-label="Seções da atividade"><button id="detailOverviewTab" role="tab" type="button" aria-selected="true" aria-controls="detailOverview">Visão geral</button><button id="detailRecordsTab" role="tab" type="button" aria-selected="false" aria-controls="detailRecordsPanel" tabindex="-1">Registros</button></div>
-<div id="detailOverview" role="tabpanel" aria-labelledby="detailOverviewTab"></div>
+<div id="detailOverview" role="tabpanel" aria-labelledby="detailOverviewTab">
+<div class="overview-period">Esta semana <span id="overviewDates"></span></div>
+<div class="overview-metrics"><div id="overviewTimeField"><span>Tempo dedicado</span><strong id="overviewTime">00:00:00</strong></div><div><span>Registros</span><strong id="overviewRecords">0</strong></div><div id="overviewCountField" hidden><span>Quantidade</span><strong id="overviewCount">0</strong></div></div>
+<div class="overview-consistency"><h3>Consistência</h3><div id="overviewDays" class="overview-days"></div><p id="overviewSummary"></p></div>
+</div>
 <div id="detailRecordsPanel" role="tabpanel" aria-labelledby="detailRecordsTab" hidden><div id="detailRecordList"></div><p id="detailRecordsEmpty" class="empty-records">Nenhum registro.</p></div>
 </section>
 <section id="execution" hidden aria-label="Execução da atividade">
@@ -343,7 +362,9 @@ function startOrOpen(a){if(activeFor(a.id)||startActivity(a)){selectMeasurement(
 function selectMeasurement(id){if(!activeFor(id))return;executionReturn=view==='activityDetail'?'activityDetail':'home';executionActivityId=id;focusedActivityId=id;show('execution');window.scrollTo(0,0);}
 function openActivityDetail(id){if(!activities.some(a=>a.id===id))return;detailActivityId=id;setDetailTab('overview');show('activityDetail');window.scrollTo(0,0);}
 function setDetailTab(tab){const overview=tab==='overview';$('detailOverview').hidden=!overview;$('detailRecordsPanel').hidden=overview;for(const [id,selected] of [['detailOverviewTab',overview],['detailRecordsTab',!overview]]){$(id).setAttribute('aria-selected',String(selected));$(id).tabIndex=selected?0:-1;}}
-function renderActivityDetail(){const a=activities.find(x=>x.id===detailActivityId);if(!a)return;$('activityDetailName').textContent=a.name;renderRecords(true);updateDetailControls();}
+function weeklyOverview(records,id,now){const start=new Date(now);start.setHours(0,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7);const days=Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return d;});const end=new Date(start);end.setDate(end.getDate()+7);const selected=records.filter(r=>r.activityId===id&&r.start>=+start&&r.start<+end);const active=new Set(selected.map(r=>new Date(r.start).toDateString()));const timed=selected.filter(r=>r.timerEnabled!==false&&Number.isFinite(r.end)&&r.end>=r.start),counted=selected.filter(r=>Number.isSafeInteger(r.count)&&r.count>=0);return {days:days.map(d=>({date:d,done:active.has(d.toDateString())})),records:selected.length,total:timed.reduce((s,r)=>s+r.end-r.start,0),timed:timed.length,counted:counted.length,count:counted.reduce((s,r)=>s+r.count,0)};}
+function renderOverview(){const a=activities.find(x=>x.id===detailActivityId);if(!a)return;const now=new Date(),w=weeklyOverview(tracking.records,a.id,now),fmt=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit'});$('overviewDates').textContent=fmt.format(w.days[0].date)+' – '+fmt.format(w.days[6].date);$('overviewTimeField').hidden=!timerOn(a)&&!w.timed;$('overviewTime').textContent=formatDuration(w.total);$('overviewRecords').textContent=w.records.toLocaleString('pt-BR');$('overviewCountField').hidden=!a.counterEnabled&&!w.counted;$('overviewCount').textContent=w.count.toLocaleString('pt-BR');const list=$('overviewDays');list.replaceChildren();const labels=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];w.days.forEach((d,i)=>{const cell=document.createElement('div');cell.className='overview-day';const label=document.createElement('span');label.textContent=labels[i];const square=document.createElement('span');square.className='overview-square'+(d.done?' done':'')+(dayKey(d.date)===dayKey(now)?' today':'');square.textContent=d.done?'✓':'';square.setAttribute('aria-label',labels[i]+' '+fmt.format(d.date)+(d.done?': com registro':': sem registro'));cell.append(label,square);list.append(cell);});const n=w.days.filter(d=>d.done).length;$('overviewSummary').textContent=n===1?'Registros em 1 dia nesta semana.':'Registros em '+n+' dias nesta semana.';}
+function renderActivityDetail(){const a=activities.find(x=>x.id===detailActivityId);if(!a)return;$('activityDetailName').textContent=a.name;renderRecords(true);renderOverview();updateDetailControls();}
 function updateDetailControls(){if(view!=='activityDetail')return;const a=activities.find(x=>x.id===detailActivityId);if(!a)return;const running=activeFor(a.id),instant=!timerOn(a)&&!a.counterEnabled;const b=$('detailPlay');const mode=running?'stop':instant?'instant':'play';if(b.dataset.mode!==mode){b.dataset.mode=mode;b.innerHTML=running?openExecutionIcon:instant?instantIcon:playIcon;}b.setAttribute('aria-label',running?'Abrir execução':instant?'Registrar':'Iniciar');const control=$('detailMeasurement');control.disabled=!running;if(running){const state=timerState(running.start,running.targetMs,Date.now());control.textContent=(timerOn(running)?(targetValid(running.targetMs)?'Timer · ':'Cronômetro · ')+(targetValid(running.targetMs)&&state.reached?'+':'')+formatDuration(state.ms):'Contador · '+(running.count??0))+' ›';}else control.textContent=[timerOn(a)?'Cronômetro':null,a.counterEnabled?'Contador':null].filter(Boolean).join(' · ')||'Registro instantâneo';}
 function syncSelection(){for(const row of $('activities').children){const selected=row.dataset.activityId===focusedActivityId&&!!activeFor(focusedActivityId);row.classList.toggle('is-selected',selected);row.querySelector('.activity').setAttribute('aria-pressed',String(selected));}}
 const notifiedTargets=new Set();
@@ -486,8 +507,8 @@ $('recordForm').addEventListener('submit',e=>{e.preventDefault();const current=t
 $('deleteRecord').addEventListener('click',()=>{const id=menuRecordId;if(!tracking.records.some(r=>r.id===id)){show('records');return;}if(!window.confirm('Excluir este registro permanentemente?'))return;if(storeTracking({...tracking,records:tracking.records.filter(r=>r.id!==id)})){menuRecordId=null;recordOriginal=null;show(recordReturn);}else recordError('Não foi possível excluir o registro.');});
 load();readTracking();show('home');
 if(typeof ResizeObserver==='function'){const dock=document.querySelector('.dock'),main=document.querySelector('main');new ResizeObserver(()=>{main.style.paddingBottom=(Math.ceil(dock.getBoundingClientRect().height)+18)+'px';}).observe(dock);}
-setInterval(()=>{updateTimer();if((view==='records'||view==='activityDetail')&&renderedDay!==dayKey(Date.now()))renderRecords(view==='activityDetail');},200);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimer();if((view==='records'||view==='activityDetail')&&renderedDay!==dayKey(Date.now()))renderRecords(view==='activityDetail');}});
+setInterval(()=>{updateTimer();if((view==='records'||view==='activityDetail')&&renderedDay!==dayKey(Date.now())){if(view==='activityDetail')renderActivityDetail();else renderRecords();}},200);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimer();if((view==='records'||view==='activityDetail')&&renderedDay!==dayKey(Date.now())){if(view==='activityDetail')renderActivityDetail();else renderRecords();}}});
 window.addEventListener('storage',e=>{if(e.key===trackingKey){readTracking();show(view);}});
 </script>
 </body>
