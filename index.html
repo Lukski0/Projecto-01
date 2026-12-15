@@ -155,6 +155,35 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .bpm-display input::-webkit-inner-spin-button,.bpm-display input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #bpmRange{width:100%;padding:0;margin:8px 0 0;height:24px;accent-color:var(--accent)}
 @media(max-height:550px){.dock{max-height:85dvh;overflow:auto}}
+
+/* Tela dedicada à execução: controles amplos, resumo discreto na lista. */
+#execution{padding:0 2px}
+.execution-tools{display:grid;gap:24px}
+.execution-tools .timer-copy{text-align:center;padding:24px 0 20px;border-bottom:1px solid var(--line)}
+.execution-tools .timer-name{display:none}
+.execution-tools .timer-caption{font-size:13px;margin-bottom:10px}
+.execution-tools .timer-value{font-size:clamp(42px,11vw,60px);line-height:1.15;letter-spacing:-1.5px}
+.execution-tools .timer-goal{font-size:12px;margin-top:8px}
+.execution-tools .counter-panel{padding:18px 0;grid-template-columns:64px minmax(0,1fr) 64px;border-top:1px solid var(--line);gap:16px}
+.execution-tools .counter-panel button{width:64px;min-height:64px;font-size:32px}
+.execution-tools .counter-value{font-size:48px}
+.execution-tools .counter-label{font-size:13px}
+.execution-tools .metronome-panel{padding:6px 0 18px;border:0}
+.execution-tools .metronome-header{text-align:center;display:block;font-size:14px;margin-bottom:16px}
+.execution-tools .metronome-controls{grid-template-columns:56px minmax(0,1fr) 56px;gap:16px}
+.execution-tools .metronome-controls button{min-height:56px;font-size:26px}
+.execution-tools .bpm-display input{font-size:40px;width:96px}
+.execution-tools #bpmRange{margin:16px 0}
+.execution-tools #metronomePlay{display:block;width:100%;color:var(--accent);min-height:48px}
+.execution-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+.execution-actions button{min-height:52px}
+.execution-idle{display:grid;gap:12px;padding:20px 0}
+.execution-state{text-align:center;color:var(--muted);font-size:14px}
+.quick-summary{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin-bottom:8px;text-align:left;border-radius:9px}
+.quick-copy{display:grid;gap:3px;flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.quick-copy small{font-size:11px;color:var(--muted)}
+#quickValue{font-size:18px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.quick-summary svg{width:16px;height:16px;color:var(--muted);flex:none}
 </style>
 </head>
 <body>
@@ -166,6 +195,28 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 <button id="add" class="icon add" type="button" aria-label="Nova atividade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 <button id="saveRecord" form="recordForm" class="icon add" type="submit" aria-label="Salvar registro" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
 </header>
+<section id="execution" hidden aria-label="Execução da atividade">
+<div id="executionIdle" class="execution-idle" hidden><p class="execution-state">Atividade não iniciada</p><button id="executionStart" class="primary" type="button">Iniciar atividade</button><button id="executionTimer" type="button">Definir timer</button><p id="executionInstant" class="timer-goal" hidden>Esta atividade gera um registro instantâneo.</p></div>
+  <div class="execution-tools" id="activeTimer" hidden>
+    <div class="timer-copy" id="executionTime"><div class="timer-caption" id="timerCaption">Atividade em andamento</div><div class="timer-name" id="timerName"></div><div class="timer-value" id="timerValue">00:00:00</div><div id="timerGoal" class="timer-goal" hidden></div><div id="executionStarted" class="timer-goal"></div></div>
+    <div class="counter-panel" id="counterPanel" hidden>
+      <button type="button" id="counterMinus" aria-label="Diminuir contador">−</button>
+      <div class="counter-display"><div class="counter-label">Contador</div><div class="counter-value" id="counterValue" aria-live="polite" aria-atomic="true">0</div></div>
+      <button type="button" id="counterPlus" class="increment" aria-label="Aumentar contador">+</button>
+    </div>
+    <div class="metronome-panel" id="metronomePanel" hidden>
+      <div class="metronome-header">Metrônomo</div>
+      <div class="metronome-controls">
+        <button id="bpmMinus" type="button" aria-label="Diminuir BPM">−</button>
+        <label class="bpm-display"><input id="bpmInput" type="number" min="20" max="240" step="1" inputmode="numeric" aria-label="Batidas por minuto" value="60"><span>BPM</span></label>
+        <button id="bpmPlus" type="button" aria-label="Aumentar BPM">+</button>
+      </div>
+      <input id="bpmRange" type="range" min="20" max="240" step="1" value="60" aria-label="Ajustar batidas por minuto">
+      <button id="metronomePlay" type="button" aria-pressed="false" aria-label="Iniciar som do metrônomo">Iniciar metrônomo</button><p id="metronomeStatus" class="timer-goal" role="status" hidden></p>
+    </div>
+  </div>
+<div id="executionActions" class="execution-actions" hidden><button id="cancelMeasurement" type="button">× Cancelar</button><button id="finish" class="primary" type="button">■ Finalizar</button></div>
+</section>
 <section id="home" aria-label="Atividades"><ul id="activities"></ul><p id="empty">Nenhuma atividade.</p></section>
 <section id="records" hidden aria-label="Registros gerais"><div id="recordList"></div><p id="recordsEmpty" class="empty-records">Nenhum registro.</p></section>
 <section id="editor" hidden aria-label="Formulário de atividade">
@@ -231,26 +282,7 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 <p id="notice" role="status" hidden></p>
 </main>
 <div class="dock">
-  <div class="active-timer" id="activeTimer" hidden>
-    <div class="timer-copy"><div class="timer-caption" id="timerCaption">Atividade em andamento</div><div class="timer-name" id="timerName"></div><div class="timer-value" id="timerValue">00:00:00</div><div id="timerGoal" class="timer-goal" hidden></div></div>
-    <button id="cancelMeasurement" class="icon cancel-measurement" type="button" aria-label="Cancelar medição sem salvar" title="Cancelar sem salvar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-    <button id="finish" class="icon finish" type="button" aria-label="Finalizar e salvar registro" title="Finalizar e salvar registro"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
-    <div class="counter-panel" id="counterPanel" hidden>
-      <button type="button" id="counterMinus" aria-label="Diminuir contador">−</button>
-      <div class="counter-display"><div class="counter-label">Quantidade</div><div class="counter-value" id="counterValue" aria-live="polite" aria-atomic="true">0</div></div>
-      <button type="button" id="counterPlus" class="increment" aria-label="Aumentar contador">+</button>
-    </div>
-    <div class="metronome-panel" id="metronomePanel" hidden>
-      <div class="metronome-header"><span>Metrônomo</span><button id="metronomePlay" type="button" aria-pressed="false" aria-label="Iniciar som do metrônomo">▶</button></div>
-      <div class="metronome-controls">
-        <button id="bpmMinus" type="button" aria-label="Diminuir BPM">−</button>
-        <label class="bpm-display"><input id="bpmInput" type="number" min="20" max="240" step="1" inputmode="numeric" aria-label="Batidas por minuto" value="60"><span>BPM</span></label>
-        <button id="bpmPlus" type="button" aria-label="Aumentar BPM">+</button>
-      </div>
-      <input id="bpmRange" type="range" min="20" max="240" step="1" value="60" aria-label="Ajustar batidas por minuto">
-      <p id="metronomeStatus" class="timer-goal" role="status" hidden></p>
-    </div>
-  </div>
+  <button id="quickSummary" class="quick-summary" type="button" hidden><span class="quick-copy"><span id="quickName"></span><small id="quickStatus"></small></span><span id="quickValue"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   <nav aria-label="Navegação principal">
     <button id="activitiesTab" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Atividades</button>
     <button id="recordsTab" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.64 6.36M3 5v7h7M12 7v5l3 2"/></svg>Registros</button>
@@ -264,6 +296,7 @@ let activities=[],view='home',selectedId=null,editingId=null;
 const trackingKey='timetakers-tracking-lab-v1';
 let tracking={active:[],records:[]};
 let focusedActivityId=null;
+let executionActivityId=null;
 const playIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 const instantIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const stopIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
@@ -292,20 +325,27 @@ function hasCount(item){return Number.isSafeInteger(item?.count)&&item.count>=0;
 function changeCount(count,delta){return Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,count+delta));}
 function startActivity(a,targetMs=null){if(activeFor(a.id))return false;if(targetMs!==null&&(!timerOn(a)||!targetValid(targetMs)))return false;const active={activityId:a.id,name:a.name,start:Date.now(),timerEnabled:timerOn(a)};if(targetValid(targetMs))active.targetMs=targetMs;if(a.counterEnabled)active.count=0;if(a.metronomeEnabled)active.bpm=60;if(!timerOn(active)&&!hasCount(active)&&!validBpm(active.bpm)){const r=newRecord(active,active.start,uid(),a.name);if(storeTracking({...tracking,records:[...tracking.records,r]})){renderRecords();notify('Registro salvo.');}return;}if(storeTracking({...tracking,active:addActive(tracking.active,active)})){renderList();updateTimer();return true;}return false;}
 function adjustCounter(delta){const a=activeFor(focusedActivityId);if(!hasCount(a))return;const count=changeCount(a.count,delta);if(count===a.count)return;if(storeTracking({...tracking,active:updateActiveCount(tracking.active,a.activityId,count)}))updateTimer();}
-function finishActivity(id){const a=activeFor(id);if(!a)return;const end=Date.now();if(timerOn(a)&&end<a.start){notify('O horário do aparelho está anterior ao início. Confira a data e a hora.');return;}const r=newRecord(a,end,uid(),activityName(a));if(storeTracking({active:removeActive(tracking.active,id),records:[...tracking.records,r]})){if(focusedActivityId===id)focusedActivityId=null;renderList();renderRecords();updateTimer();}}
-function cancelActivity(id){const a=activeFor(id);if(!a)return;if(!window.confirm('Cancelar a medição de "'+activityName(a)+'"? O tempo e a quantidade desta execução não serão registrados.'))return;if(storeTracking({...tracking,active:removeActive(tracking.active,id)})){if(focusedActivityId===id)focusedActivityId=null;renderList();updateTimer();}}
-function selectMeasurement(id){focusedActivityId=activeFor(id)&&focusedActivityId!==id?id:null;syncSelection();updateTimer();}
+function finishActivity(id){const a=activeFor(id);if(!a)return;const end=Date.now();if(timerOn(a)&&end<a.start){notify('O horário do aparelho está anterior ao início. Confira a data e a hora.');return;}const r=newRecord(a,end,uid(),activityName(a));if(storeTracking({active:removeActive(tracking.active,id),records:[...tracking.records,r]})){if(focusedActivityId===id)focusedActivityId=null;if(view==='execution'&&executionActivityId===id){show('home');renderRecords();}else{renderList();renderRecords();updateTimer();}}}
+function cancelActivity(id){const a=activeFor(id);if(!a)return;if(!window.confirm('Cancelar a medição de "'+activityName(a)+'"? O tempo e a quantidade desta execução não serão registrados.'))return;if(storeTracking({...tracking,active:removeActive(tracking.active,id)})){if(focusedActivityId===id)focusedActivityId=null;if(view==='execution'&&executionActivityId===id)show('home');else{renderList();updateTimer();}}}
+function selectMeasurement(id){if(!activities.some(a=>a.id===id))return;executionActivityId=id;focusedActivityId=activeFor(id)?id:null;show('execution');window.scrollTo(0,0);}
 function syncSelection(){for(const row of $('activities').children){const selected=row.dataset.activityId===focusedActivityId&&!!activeFor(focusedActivityId);row.classList.toggle('is-selected',selected);row.querySelector('.activity').setAttribute('aria-pressed',String(selected));}}
 let metroAudio=null,metroGain=null,metroInterval=0,metroOwner=null,metroNext=0,metroPlayingBpm=null,metroPending=0;
 function metroStatus(message){$('metronomeStatus').textContent=message;$('metronomeStatus').hidden=!message;}
 function stopMetronome(){metroPending++;if(metroInterval)clearInterval(metroInterval);metroInterval=0;if(metroGain){try{metroGain.disconnect();}catch(_){}metroGain=null;}metroOwner=null;metroPlayingBpm=null;}
-function syncMetronome(a){const enabled=!!a&&validBpm(a.bpm);if(metroOwner&&(!enabled||metroOwner!==a.activityId||document.hidden))stopMetronome();$('metronomePanel').hidden=!enabled;const playing=enabled&&metroOwner===a.activityId;$('metronomePlay').textContent=playing?'■':'▶';$('metronomePlay').setAttribute('aria-pressed',String(playing));$('metronomePlay').setAttribute('aria-label',playing?'Parar som do metrônomo':'Iniciar som do metrônomo');if(!enabled)return;if(document.activeElement!==$('bpmInput'))$('bpmInput').value=a.bpm;$('bpmRange').value=a.bpm;$('bpmMinus').disabled=a.bpm<=20;$('bpmPlus').disabled=a.bpm>=240;}
-function scheduleBeats(){const a=activeFor(metroOwner);if(!a||focusedActivityId!==metroOwner||document.hidden||!validBpm(a.bpm)||!metroGain||!metroAudio||metroAudio.state!=='running'){stopMetronome();return;}const now=metroAudio.currentTime;if(metroPlayingBpm!==a.bpm){metroPlayingBpm=a.bpm;metroNext=now+.03;}if(metroNext<now)metroNext=now+.015;while(metroNext<now+.1){const osc=metroAudio.createOscillator(),gain=metroAudio.createGain();osc.type='sine';osc.frequency.value=1000;gain.gain.setValueAtTime(.0001,metroNext);gain.gain.exponentialRampToValueAtTime(.22,metroNext+.003);gain.gain.exponentialRampToValueAtTime(.0001,metroNext+.045);osc.connect(gain);gain.connect(metroGain);osc.start(metroNext);osc.stop(metroNext+.05);osc.onended=()=>{osc.disconnect();gain.disconnect();};metroNext+=bpmInterval(a.bpm);}}
-async function toggleMetronome(){const a=activeFor(focusedActivityId);if(!a||!validBpm(a.bpm))return;if(metroOwner===a.activityId){stopMetronome();syncMetronome(a);return;}stopMetronome();const token=metroPending;metroStatus('');try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('Áudio indisponível');if(!metroAudio)metroAudio=new Audio();await metroAudio.resume();if(token!==metroPending||focusedActivityId!==a.activityId||!activeFor(a.activityId)||document.hidden)return;const current=activeFor(a.activityId);if(!storeTracking({...tracking,active:tracking.active.map(x=>x.activityId===current.activityId?{...x,lastPlayedBpm:x.bpm}:x)})){metroStatus('Não foi possível salvar a frequência.');return;}metroGain=metroAudio.createGain();metroGain.connect(metroAudio.destination);metroOwner=current.activityId;metroPlayingBpm=current.bpm;metroNext=metroAudio.currentTime+.03;scheduleBeats();if(metroOwner)metroInterval=setInterval(scheduleBeats,25);syncMetronome(activeFor(focusedActivityId));}catch(_){stopMetronome();metroStatus('Não foi possível iniciar o áudio neste navegador.');syncMetronome(activeFor(focusedActivityId));}}
+function syncMetronome(a){const enabled=!!a&&validBpm(a.bpm);if(metroOwner&&(!enabled||metroOwner!==a.activityId||document.hidden||view!=='execution'))stopMetronome();$('metronomePanel').hidden=!enabled;const playing=enabled&&metroOwner===a.activityId;$('metronomePlay').textContent=playing?'■  Parar metrônomo':'▶  Iniciar metrônomo';$('metronomePlay').setAttribute('aria-pressed',String(playing));$('metronomePlay').setAttribute('aria-label',playing?'Parar som do metrônomo':'Iniciar som do metrônomo');if(!enabled)return;if(document.activeElement!==$('bpmInput'))$('bpmInput').value=a.bpm;$('bpmRange').value=a.bpm;$('bpmMinus').disabled=a.bpm<=20;$('bpmPlus').disabled=a.bpm>=240;}
+function scheduleBeats(){const a=activeFor(metroOwner);if(!a||focusedActivityId!==metroOwner||view!=='execution'||document.hidden||!validBpm(a.bpm)||!metroGain||!metroAudio||metroAudio.state!=='running'){stopMetronome();return;}const now=metroAudio.currentTime;if(metroPlayingBpm!==a.bpm){metroPlayingBpm=a.bpm;metroNext=now+.03;}if(metroNext<now)metroNext=now+.015;while(metroNext<now+.1){const osc=metroAudio.createOscillator(),gain=metroAudio.createGain();osc.type='sine';osc.frequency.value=1000;gain.gain.setValueAtTime(.0001,metroNext);gain.gain.exponentialRampToValueAtTime(.22,metroNext+.003);gain.gain.exponentialRampToValueAtTime(.0001,metroNext+.045);osc.connect(gain);gain.connect(metroGain);osc.start(metroNext);osc.stop(metroNext+.05);osc.onended=()=>{osc.disconnect();gain.disconnect();};metroNext+=bpmInterval(a.bpm);}}
+async function toggleMetronome(){const a=activeFor(focusedActivityId);if(!a||!validBpm(a.bpm))return;if(metroOwner===a.activityId){stopMetronome();syncMetronome(a);return;}stopMetronome();const token=metroPending;metroStatus('');try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('Áudio indisponível');if(!metroAudio)metroAudio=new Audio();await metroAudio.resume();if(token!==metroPending||focusedActivityId!==a.activityId||!activeFor(a.activityId)||document.hidden||view!=='execution')return;const current=activeFor(a.activityId);if(!storeTracking({...tracking,active:tracking.active.map(x=>x.activityId===current.activityId?{...x,lastPlayedBpm:x.bpm}:x)})){metroStatus('Não foi possível salvar a frequência.');return;}metroGain=metroAudio.createGain();metroGain.connect(metroAudio.destination);metroOwner=current.activityId;metroPlayingBpm=current.bpm;metroNext=metroAudio.currentTime+.03;scheduleBeats();if(metroOwner)metroInterval=setInterval(scheduleBeats,25);syncMetronome(activeFor(focusedActivityId));}catch(_){stopMetronome();metroStatus('Não foi possível iniciar o áudio neste navegador.');syncMetronome(activeFor(focusedActivityId));}}
 function setMetronomeBpm(value){const a=activeFor(focusedActivityId);if(!a||!validBpm(a.bpm)||!Number.isFinite(value))return;const bpm=clampBpm(value);if(bpm===a.bpm){syncMetronome(a);return;}const playing=metroOwner===a.activityId;if(storeTracking({...tracking,active:tracking.active.map(x=>x.activityId===a.activityId?{...x,bpm,...(playing?{lastPlayedBpm:bpm}:{})}:x)})){if(playing&&metroGain){try{metroGain.disconnect();}catch(_){}metroGain=metroAudio.createGain();metroGain.connect(metroAudio.destination);metroPlayingBpm=bpm;metroNext=metroAudio.currentTime+.025;}syncMetronome(activeFor(focusedActivityId));}}
 const notifiedTargets=new Set();
 function checkTargets(){const current=new Set();for(const a of tracking.active){if(!timerOn(a)||!targetValid(a.targetMs))continue;const id=a.activityId+':'+a.start;current.add(id);if(Date.now()-a.start>=a.targetMs&&!notifiedTargets.has(id)){notifiedTargets.add(id);notify(activityName(a)+': tempo definido atingido. A atividade continua em andamento.');if(!document.hidden&&typeof navigator.vibrate==='function')try{navigator.vibrate([150,80,150]);}catch(_){} }}for(const id of notifiedTargets)if(!current.has(id))notifiedTargets.delete(id);}
-function updateTimer(){checkTargets();const a=activeFor(focusedActivityId);syncMetronome(a);$('activeTimer').hidden=!a;const main=document.querySelector('main'),counting=hasCount(a);main.classList.toggle('running',!!a);main.classList.toggle('counting',counting);$('counterPanel').hidden=!counting;$('timerValue').hidden=!a||!timerOn(a);if(!a)return;if(counting){const value=String(a.count);if($('counterValue').textContent!==value)$('counterValue').textContent=value;$('counterMinus').disabled=a.count===0;$('counterPlus').disabled=a.count===Number.MAX_SAFE_INTEGER;}$('timerName').textContent=activityName(a);const isTarget=timerOn(a)&&targetValid(a.targetMs),state=timerState(a.start,a.targetMs,Date.now());$('timerCaption').textContent=isTarget?(state.reached?'Alvo atingido · tempo excedente':'Timer · tempo restante'):'Atividade em andamento';$('timerGoal').hidden=!isTarget;$('timerGoal').textContent=isTarget?'Alvo: '+formatDuration(a.targetMs)+(state.reached?' · Total: '+formatDuration(state.elapsed):''):'';if(!timerOn(a))return;const s=Math.floor(state.ms/1000),parts=formatDuration(state.ms).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active+'-'+state.reached;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
+function updateTimer(){checkTargets();const detail=view==='execution',config=activities.find(x=>x.id===executionActivityId),a=activeFor(focusedActivityId);const quick=!detail&&view==='home'&&!!a;
+$('quickSummary').hidden=!quick;
+if(quick){$('quickName').textContent=activityName(a);const state=timerState(a.start,a.targetMs,Date.now());$('quickValue').textContent=timerOn(a)?(targetValid(a.targetMs)&&state.reached?'+':'')+formatDuration(state.ms):hasCount(a)?'×'+a.count:validBpm(a.bpm)?a.bpm+' BPM':'';$('quickStatus').textContent=targetValid(a.targetMs)?(state.reached?'Tempo excedente':'Tempo restante'):'Em andamento';}
+$('executionIdle').hidden=!detail||!!a;$('executionActions').hidden=!detail||!a;
+if(detail&&config&&!a){const instant=!timerOn(config)&&!config.counterEnabled&&!config.metronomeEnabled;$('executionStart').textContent=instant?'Registrar ocorrência':'Iniciar atividade';$('executionTimer').hidden=!timerOn(config);$('executionInstant').hidden=!instant;}
+$('activeTimer').hidden=!detail||!a;syncMetronome(detail?a:null);
+const main=document.querySelector('main'),counting=hasCount(a);main.classList.toggle('running',quick);main.classList.remove('counting');
+if(detail&&a){$('executionStarted').textContent='Iniciado às '+timeFormat.format(new Date(a.start));$('executionTime').hidden=!timerOn(a);}$('counterPanel').hidden=!counting;$('timerValue').hidden=!a||!timerOn(a);if(!a)return;if(counting){const value=String(a.count);if($('counterValue').textContent!==value)$('counterValue').textContent=value;$('counterMinus').disabled=a.count===0;$('counterPlus').disabled=a.count===Number.MAX_SAFE_INTEGER;}$('timerName').textContent=activityName(a);const isTarget=timerOn(a)&&targetValid(a.targetMs),state=timerState(a.start,a.targetMs,Date.now());$('timerCaption').textContent=isTarget?(state.reached?'Alvo atingido · tempo excedente':'Timer · tempo restante'):'Atividade em andamento';$('timerGoal').hidden=!isTarget;$('timerGoal').textContent=isTarget?'Alvo: '+formatDuration(a.targetMs)+(state.reached?' · Total: '+formatDuration(state.elapsed):''):'';if(!timerOn(a))return;const s=Math.floor(state.ms/1000),parts=formatDuration(state.ms).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active+'-'+state.reached;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
 const dateFormat=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}),timeFormat=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function dayKey(ms){const d=new Date(ms);return [d.getFullYear(),d.getMonth(),d.getDate()].join('-');}
 let menuRecordId=null, menuActivityId=null, renderedDay=null, editorReturn='home';
@@ -375,7 +415,7 @@ function notify(message){$('notice').hidden=!message;$('notice').textContent=mes
 function load(){try{const raw=localStorage.getItem(key);if(raw!==null){const saved=JSON.parse(raw);if(Array.isArray(saved))activities=saved.filter(a=>a&&typeof a.id==='string'&&typeof a.name==='string').map(a=>({id:a.id,name:a.name,description:typeof a.description==='string'?a.description:'',counterEnabled:a.counterEnabled===true,timerEnabled:timerOn(a),metronomeEnabled:a.metronomeEnabled===true}));}else{const old=JSON.parse(localStorage.getItem('timetakers-task-lab-v1')||'[]');if(Array.isArray(old)){activities=old.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').map(t=>({id:t.id,name:t.name,description:'',counterEnabled:false,timerEnabled:true}));save();}}}catch(e){notify('Não foi possível ler os dados salvos.');}}
 function save(){try{localStorage.setItem(key,JSON.stringify(activities));notify('');}catch(e){notify('Não foi possível salvar neste navegador. As alterações podem ser perdidas.');}}
 function selected(){return activities.find(a=>a.id===selectedId);}
-function show(next){if(drag)endDrag(false);if(next==='recordEditor'&&!tracking.records.some(r=>r.id===menuRecordId))next='records';view=next;$('recordEditor').hidden=next!=='recordEditor';$('saveRecord').hidden=next!=='recordEditor';$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='recordEditor'?'Editar registro':editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'&&next!=='recordEditor'],['recordsTab',next==='records'||next==='recordEditor']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();updateTimer();}
+function show(next){if(drag)endDrag(false);if(next==='execution'&&!activities.some(a=>a.id===executionActivityId))next='home';if(next!=='execution'&&view==='execution')stopMetronome();if(next==='recordEditor'&&!tracking.records.some(r=>r.id===menuRecordId))next='records';view=next;$('execution').hidden=next!=='execution';$('recordEditor').hidden=next!=='recordEditor';$('saveRecord').hidden=next!=='recordEditor';$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='recordEditor'?'Editar registro':next==='execution'?(activities.find(a=>a.id===executionActivityId)?.name||'Atividade'):editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'&&next!=='recordEditor'],['recordsTab',next==='records'||next==='recordEditor']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();if(next==='execution'){focusedActivityId=activeFor(executionActivityId)?executionActivityId:null;syncSelection();}updateTimer();}
 let drag=null,dragFrame=0;
 const handleIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg>';
 function reorderByIds(items,ids){if(ids.length!==items.length||new Set(ids).size!==ids.length)return null;const byId=new Map(items.map(a=>[a.id,a]));if(ids.some(id=>!byId.has(id)))return null;return ids.map(id=>byId.get(id));}
@@ -390,7 +430,7 @@ function renderList(){
   const list=$('activities');list.replaceChildren();$('empty').hidden=activities.length>0;
   for(const a of activities){
     const li=document.createElement('li');li.dataset.activityId=a.id;
-    const b=document.createElement('button');b.type='button';b.className='activity';b.innerHTML='<svg class="dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg><span></span>';b.querySelector('span').textContent=a.name;b.setAttribute('aria-label',a.name+(activeFor(a.id)?'. Toque para selecionar a medição.':'')+'. Pressione e segure para opções.');b.setAttribute('aria-haspopup','dialog');attachLongPress(b,()=>openActivityMenu(a.id),()=>selectMeasurement(a.id));
+    const b=document.createElement('button');b.type='button';b.className='activity';b.innerHTML='<svg class="dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg><span></span>';b.querySelector('span').textContent=a.name;b.setAttribute('aria-label',a.name+'. Toque para abrir a execução. Pressione e segure para opções.');b.setAttribute('aria-haspopup','dialog');attachLongPress(b,()=>openActivityMenu(a.id),()=>selectMeasurement(a.id));
     const running=!!activeFor(a.id);li.className='activity-row'+(running?' is-running':'');
     const handle=document.createElement('button');handle.type='button';handle.className='icon reorder-handle';handle.innerHTML=handleIcon;handle.setAttribute('aria-label','Reordenar '+a.name+'. Arraste ou use as setas para cima e para baixo.');handle.title='Arraste para reordenar';handle.addEventListener('pointerdown',e=>beginDrag(e,li));handle.addEventListener('keydown',e=>moveWithKeyboard(e,a.id));handle.addEventListener('contextmenu',e=>e.preventDefault());
     const play=document.createElement('button');play.type='button';play.className='icon play';const instant=!timerOn(a)&&!a.counterEnabled&&!a.metronomeEnabled;play.innerHTML=running?stopIcon:instant?instantIcon:playIcon;play.setAttribute('aria-label',(running?'Finalizar ':instant?'Registrar ':'Iniciar ')+a.name);play.addEventListener('click',()=>activeFor(a.id)?finishActivity(a.id):startActivity(a));li.append(handle,b,play);list.append(li);
@@ -403,17 +443,17 @@ for(const type of ['pointercancel','lostpointercapture'])$('activities').addEven
 window.addEventListener('blur',()=>{if(drag)endDrag(false);});
 function openEditor(a=null,returnTo='home'){editorReturn=returnTo;editingId=a?a.id:null;$('name').value=a?a.name:'';$('name').setCustomValidity('');$('description').value=a?a.description:'';$('counterEnabled').checked=a?.counterEnabled===true;$('timerEnabled').checked=timerOn(a);$('metronomeEnabled').checked=a?.metronomeEnabled===true;$('instrumentOptions').open=false;show('editor');$('name').focus();}
 $('add').addEventListener('click',()=>openEditor());
-$('back').addEventListener('click',()=>{if(view==='recordEditor'){menuRecordId=null;show('records');return;}if(view==='editor'&&editingId!==null)show(editorReturn);else{selectedId=null;show('home');}});
+$('back').addEventListener('click',()=>{if(view==='execution'){show('home');return;}if(view==='recordEditor'){menuRecordId=null;show('records');return;}if(view==='editor'&&editingId!==null)show(editorReturn);else{selectedId=null;show('home');}});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
 $('form').addEventListener('submit',e=>{e.preventDefault();const name=$('name').value.trim(),description=$('description').value.trim(),counterEnabled=$('counterEnabled').checked,timerEnabled=$('timerEnabled').checked,metronomeEnabled=$('metronomeEnabled').checked;if(!name){$('name').setCustomValidity('Informe o nome da atividade.');$('name').reportValidity();return;}if(editingId===null){const id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);activities.push({id,name,description,counterEnabled,timerEnabled,metronomeEnabled});save();selectedId=null;show('home');}else{const a=activities.find(x=>x.id===editingId);if(a){a.name=name;a.description=description;a.counterEnabled=counterEnabled;a.timerEnabled=timerEnabled;a.metronomeEnabled=metronomeEnabled;selectedId=a.id;save();show(editorReturn);}else show('home');}});
 function deleteActivity(id){const a=activities.find(x=>x.id===id);if(!a||activeFor(id))return false;if(!window.confirm('Excluir esta atividade? Os registros existentes serão preservados.'))return false;const next=activities.filter(x=>x.id!==id);try{localStorage.setItem(key,JSON.stringify(next));}catch(e){notify('Não foi possível excluir a atividade. Tente novamente.');return false;}activities=next;selectedId=null;notify('');return true;}
 function menuActivity(){return activities.find(a=>a.id===menuActivityId);}
 function showTimerSetup(open){const a=menuActivity();$('timerSetup').hidden=!open;$('executionMenu').hidden=open||!a||!timerOn(a)||!!activeFor(a.id);$('editActivityMenu').hidden=open;$('deleteActivityMenu').hidden=open;if(open){$('targetHours').value='0';$('targetMinutes').value='30';$('targetSeconds').value='0';$('targetSeconds').setCustomValidity('');$('targetHours').focus();}}
-$('startStopwatchMenu').addEventListener('click',()=>{const a=menuActivity();if(a&&timerOn(a)&&startActivity(a)){$('activityMenu').close();focusedActivityId=a.id;syncSelection();updateTimer();}});
+$('startStopwatchMenu').addEventListener('click',()=>{const a=menuActivity();if(a&&timerOn(a)&&startActivity(a)){$('activityMenu').close();selectMeasurement(a.id);}});
 $('startTimerMenu').addEventListener('click',()=>{const a=menuActivity();if(a&&timerOn(a)&&!activeFor(a.id))showTimerSetup(true);});
 $('cancelTimerSetup').addEventListener('click',()=>showTimerSetup(false));
 for(const id of ['targetHours','targetMinutes','targetSeconds'])$(id).addEventListener('input',()=>$('targetSeconds').setCustomValidity(''));
-$('timerForm').addEventListener('submit',e=>{e.preventDefault();const a=menuActivity(),ms=(Number($('targetHours').value)*3600+Number($('targetMinutes').value)*60+Number($('targetSeconds').value))*1000;if(!targetValid(ms)){$('targetSeconds').setCustomValidity('Defina um tempo maior que zero.');$('targetSeconds').reportValidity();return;}if(a&&startActivity(a,ms)){$('activityMenu').close();focusedActivityId=a.id;syncSelection();updateTimer();}});
+$('timerForm').addEventListener('submit',e=>{e.preventDefault();const a=menuActivity(),ms=(Number($('targetHours').value)*3600+Number($('targetMinutes').value)*60+Number($('targetSeconds').value))*1000;if(!targetValid(ms)){$('targetSeconds').setCustomValidity('Defina um tempo maior que zero.');$('targetSeconds').reportValidity();return;}if(a&&startActivity(a,ms)){$('activityMenu').close();selectMeasurement(a.id);}});
 $('closeActivityMenu').addEventListener('click',()=>$('activityMenu').close());
 $('activityMenu').addEventListener('click',e=>{if(e.target===$('activityMenu'))$('activityMenu').close();});
 $('activityMenu').addEventListener('close',()=>{if(!$('activityMenu').open)menuActivityId=null;});
@@ -424,6 +464,9 @@ $('info').addEventListener('click',()=>$('infoDialog').showModal());
 $('closeInfo').addEventListener('click',()=>$('infoDialog').close());
 $('activitiesTab').addEventListener('click',()=>show('home'));
 $('recordsTab').addEventListener('click',()=>show('records'));
+$('quickSummary').addEventListener('click',()=>{if(focusedActivityId)selectMeasurement(focusedActivityId);});
+$('executionStart').addEventListener('click',()=>{const a=activities.find(x=>x.id===executionActivityId);if(!a)return;if(startActivity(a)){focusedActivityId=a.id;syncSelection();updateTimer();}});
+$('executionTimer').addEventListener('click',()=>{const a=activities.find(x=>x.id===executionActivityId);if(a&&timerOn(a)&&!activeFor(a.id)){openActivityMenu(a.id);showTimerSetup(true);}});
 $('finish').addEventListener('click',()=>finishActivity(focusedActivityId));
 $('cancelMeasurement').addEventListener('click',()=>cancelActivity(focusedActivityId));
 $('counterMinus').addEventListener('click',()=>adjustCounter(-1));
