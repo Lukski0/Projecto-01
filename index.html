@@ -93,6 +93,17 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .activity-row .activity{padding-left:0}
 .activity-row.is-running .dot{fill:var(--accent)}
 .activity-row.is-selected{background:var(--hover);box-shadow:inset 0 0 0 1px var(--accent)}
+
+.execution-menu{border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden}
+.execution-option{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:0;text-align:left;padding:14px;min-height:52px}
+.execution-option+.execution-option{border-top:1px solid var(--line)}
+.execution-option svg{width:21px;height:21px;color:var(--accent);flex:none}
+.timer-setup-heading{font-size:15px;font-weight:600}
+.timer-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.timer-fields input{text-align:center;min-width:0}
+#timerForm{gap:12px}
+.timer-goal{font-size:12px;color:var(--muted);line-height:1.45;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.record-goal{grid-column:2/4;grid-row:4;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -131,6 +142,23 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
   <div class="record-sheet-inner">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header"><span class="record-dot" aria-hidden="true"></span><div class="sheet-copy"><h2 class="sheet-title" id="activityMenuName"></h2><div class="sheet-meta" id="activityMenuMeta" hidden></div></div><button type="button" id="closeActivityMenu" class="icon sheet-close" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="execution-menu" id="executionMenu" hidden>
+      <button id="startStopwatchMenu" type="button" class="execution-option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M12 10v4l3 2M9 2h6M12 2v4"/></svg>Cronômetro</button>
+      <button id="startTimerMenu" type="button" class="execution-option"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3v4c0 2 3 4 5 5-2 1-5 3-5 5v4M17 3v4c0 2-3 4-5 5 2 1 5 3 5 5v4"/></svg>Timer</button>
+    </div>
+    <div id="timerSetup" hidden>
+      <form id="timerForm">
+        <div class="timer-setup-heading">Definir tempo</div>
+        <div class="timer-fields">
+          <label>Horas<input id="targetHours" type="number" min="0" max="99" step="1" inputmode="numeric" value="0" required></label>
+          <label>Minutos<input id="targetMinutes" type="number" min="0" max="59" step="1" inputmode="numeric" value="30" required></label>
+          <label>Segundos<input id="targetSeconds" type="number" min="0" max="59" step="1" inputmode="numeric" value="0" required></label>
+        </div>
+        <p class="timer-goal">Ao atingir o tempo definido, a atividade continuará em andamento.</p>
+        <button type="submit" class="primary">Iniciar timer</button>
+        <button type="button" id="cancelTimerSetup">Voltar</button>
+      </form>
+    </div>
     <button id="editActivityMenu" type="button" class="sheet-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z"/></svg>Editar atividade</button>
     <button id="deleteActivityMenu" type="button" class="sheet-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Excluir atividade</button>
   </div>
@@ -139,7 +167,7 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 </main>
 <div class="dock">
   <div class="active-timer" id="activeTimer" hidden>
-    <div class="timer-copy"><div class="timer-caption">Atividade em andamento</div><div class="timer-name" id="timerName"></div><div class="timer-value" id="timerValue">00:00:00</div></div>
+    <div class="timer-copy"><div class="timer-caption" id="timerCaption">Atividade em andamento</div><div class="timer-name" id="timerName"></div><div class="timer-value" id="timerValue">00:00:00</div><div id="timerGoal" class="timer-goal" hidden></div></div>
     <button id="finish" class="icon finish" type="button" aria-label="Finalizar e salvar registro" title="Finalizar e salvar registro"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
     <div class="counter-panel" id="counterPanel" hidden>
       <button type="button" id="counterMinus" aria-label="Diminuir contador">−</button>
@@ -164,10 +192,12 @@ const playIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 const instantIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const stopIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
+function targetValid(ms){return Number.isSafeInteger(ms)&&ms>=1000&&ms<=359999000;}
+function timerState(start,target,now){const elapsed=Math.max(0,now-start);return targetValid(target)?{ms:elapsed<target?Math.ceil((target-elapsed)/1000)*1000:elapsed-target,reached:elapsed>=target,elapsed}:{ms:elapsed,reached:false,elapsed};}
 function timerOn(item){return item?.timerEnabled!==false;}
 function validRecord(r){return !!r&&typeof r.id==='string'&&typeof r.activityId==='string'&&typeof r.name==='string'&&Number.isFinite(r.start)&&(r.timerEnabled===false||(Number.isFinite(r.end)&&r.end>=r.start));}
 function measuredDuration(r){return timerOn(r)?r.end-r.start:null;}
-function newRecord(a,end,id,name){const r={id,activityId:a.activityId,name,start:a.start,timerEnabled:timerOn(a)};if(timerOn(a))r.end=end;if(hasCount(a))r.count=a.count;return r;}
+function newRecord(a,end,id,name){const r={id,activityId:a.activityId,name,start:a.start,timerEnabled:timerOn(a)};if(timerOn(a))r.end=end;if(timerOn(a)&&targetValid(a.targetMs))r.targetMs=a.targetMs;if(hasCount(a))r.count=a.count;return r;}
 function normalizeActive(value){const list=Array.isArray(value)?value:value?[value]:[];const seen=new Set();return list.filter(a=>{if(!a||typeof a.activityId!=='string'||typeof a.name!=='string'||!Number.isFinite(a.start)||seen.has(a.activityId))return false;seen.add(a.activityId);return true;});}
 function findActive(list,id){return list.find(a=>a.activityId===id)||null;}
 function addActive(list,a){return findActive(list,a.activityId)?list:[...list,a];}
@@ -180,12 +210,14 @@ function formatDuration(ms){const s=Math.floor(Math.max(0,ms)/1000);return [Math
 function activityName(r){return activities.find(a=>a.id===r.activityId)?.name||r.name;}
 function hasCount(item){return Number.isSafeInteger(item?.count)&&item.count>=0;}
 function changeCount(count,delta){return Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,count+delta));}
-function startActivity(a){if(activeFor(a.id))return;const active={activityId:a.id,name:a.name,start:Date.now(),timerEnabled:timerOn(a)};if(a.counterEnabled)active.count=0;if(!timerOn(active)&&!hasCount(active)){const r=newRecord(active,active.start,uid(),a.name);if(storeTracking({...tracking,records:[...tracking.records,r]})){renderRecords();notify('Registro salvo.');}return;}if(storeTracking({...tracking,active:addActive(tracking.active,active)})){renderList();updateTimer();}}
+function startActivity(a,targetMs=null){if(activeFor(a.id))return false;if(targetMs!==null&&(!timerOn(a)||!targetValid(targetMs)))return false;const active={activityId:a.id,name:a.name,start:Date.now(),timerEnabled:timerOn(a)};if(targetValid(targetMs))active.targetMs=targetMs;if(a.counterEnabled)active.count=0;if(!timerOn(active)&&!hasCount(active)){const r=newRecord(active,active.start,uid(),a.name);if(storeTracking({...tracking,records:[...tracking.records,r]})){renderRecords();notify('Registro salvo.');}return;}if(storeTracking({...tracking,active:addActive(tracking.active,active)})){renderList();updateTimer();return true;}return false;}
 function adjustCounter(delta){const a=activeFor(focusedActivityId);if(!hasCount(a))return;const count=changeCount(a.count,delta);if(count===a.count)return;if(storeTracking({...tracking,active:updateActiveCount(tracking.active,a.activityId,count)}))updateTimer();}
 function finishActivity(id){const a=activeFor(id);if(!a)return;const end=Date.now();if(timerOn(a)&&end<a.start){notify('O horário do aparelho está anterior ao início. Confira a data e a hora.');return;}const r=newRecord(a,end,uid(),activityName(a));if(storeTracking({active:removeActive(tracking.active,id),records:[...tracking.records,r]})){if(focusedActivityId===id)focusedActivityId=null;renderList();renderRecords();updateTimer();}}
 function selectMeasurement(id){focusedActivityId=activeFor(id)&&focusedActivityId!==id?id:null;syncSelection();updateTimer();}
 function syncSelection(){for(const row of $('activities').children){const selected=row.dataset.activityId===focusedActivityId&&!!activeFor(focusedActivityId);row.classList.toggle('is-selected',selected);row.querySelector('.activity').setAttribute('aria-pressed',String(selected));}}
-function updateTimer(){const a=activeFor(focusedActivityId);$('activeTimer').hidden=!a;const main=document.querySelector('main'),counting=hasCount(a);main.classList.toggle('running',!!a);main.classList.toggle('counting',counting);$('counterPanel').hidden=!counting;$('timerValue').hidden=!a||!timerOn(a);if(!a)return;if(counting){const value=String(a.count);if($('counterValue').textContent!==value)$('counterValue').textContent=value;$('counterMinus').disabled=a.count===0;$('counterPlus').disabled=a.count===Number.MAX_SAFE_INTEGER;}$('timerName').textContent=activityName(a);if(!timerOn(a))return;const elapsed=Math.max(0,Date.now()-a.start),s=Math.floor(elapsed/1000),parts=formatDuration(elapsed).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
+const notifiedTargets=new Set();
+function checkTargets(){const current=new Set();for(const a of tracking.active){if(!timerOn(a)||!targetValid(a.targetMs))continue;const id=a.activityId+':'+a.start;current.add(id);if(Date.now()-a.start>=a.targetMs&&!notifiedTargets.has(id)){notifiedTargets.add(id);notify(activityName(a)+': tempo definido atingido. A atividade continua em andamento.');if(!document.hidden&&typeof navigator.vibrate==='function')try{navigator.vibrate([150,80,150]);}catch(_){} }}for(const id of notifiedTargets)if(!current.has(id))notifiedTargets.delete(id);}
+function updateTimer(){checkTargets();const a=activeFor(focusedActivityId);$('activeTimer').hidden=!a;const main=document.querySelector('main'),counting=hasCount(a);main.classList.toggle('running',!!a);main.classList.toggle('counting',counting);$('counterPanel').hidden=!counting;$('timerValue').hidden=!a||!timerOn(a);if(!a)return;if(counting){const value=String(a.count);if($('counterValue').textContent!==value)$('counterValue').textContent=value;$('counterMinus').disabled=a.count===0;$('counterPlus').disabled=a.count===Number.MAX_SAFE_INTEGER;}$('timerName').textContent=activityName(a);const isTarget=timerOn(a)&&targetValid(a.targetMs),state=timerState(a.start,a.targetMs,Date.now());$('timerCaption').textContent=isTarget?(state.reached?'Alvo atingido · tempo excedente':'Timer · tempo restante'):'Atividade em andamento';$('timerGoal').hidden=!isTarget;$('timerGoal').textContent=isTarget?'Alvo: '+formatDuration(a.targetMs)+(state.reached?' · Total: '+formatDuration(state.elapsed):''):'';if(!timerOn(a))return;const s=Math.floor(state.ms/1000),parts=formatDuration(state.ms).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active+'-'+state.reached;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
 const dateFormat=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}),timeFormat=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function dayKey(ms){const d=new Date(ms);return [d.getFullYear(),d.getMonth(),d.getDate()].join('-');}
 let menuRecordId=null, menuActivityId=null, renderedDay=null, editorReturn='home';
@@ -208,7 +240,7 @@ function attachRecordMenu(row,id){attachLongPress(row,()=>openRecordMenu(id));}
 function openActivityMenu(id){
   const a=activities.find(x=>x.id===id),dialog=$('activityMenu');if(!a||dialog.open)return;
   menuActivityId=id;$('activityMenuName').textContent=a.name;$('activityMenuMeta').textContent=a.description;$('activityMenuMeta').hidden=!a.description;
-  const running=!!activeFor(id);$('deleteActivityMenu').disabled=running;$('deleteActivityMenu').title=running?'Finalize a medição antes de excluir.':'';
+  const running=!!activeFor(id);$('timerSetup').hidden=true;$('executionMenu').hidden=running||!timerOn(a);$('editActivityMenu').hidden=false;$('deleteActivityMenu').hidden=false;$('deleteActivityMenu').disabled=running;$('deleteActivityMenu').title=running?'Finalize a medição antes de excluir.':'';
   dialog.showModal();
 }
 function groupRecords(records){const groups=new Map();for(const r of [...records].sort((a,b)=>b.start-a.start||(b.end??b.start)-(a.end??a.start))){const day=dayKey(r.start);if(!groups.has(day))groups.set(day,{start:r.start,total:0,timed:0,records:[]});const g=groups.get(day);g.records.push(r);if(timerOn(r)){g.total+=measuredDuration(r);g.timed++;}}return [...groups.values()];}
@@ -227,7 +259,7 @@ function renderRecords(){
       const name=document.createElement('span');name.className='record-name';name.textContent=activityName(r);
       const duration=document.createElement('span');duration.className='record-duration';duration.textContent=timerOn(r)?formatDuration(measuredDuration(r)):'';duration.hidden=!timerOn(r);
       const time=document.createElement('span');time.className='record-time';time.textContent=recordRange(r);
-      row.append(dot,name,duration,time);if(hasCount(r)){const quantity=document.createElement('span');quantity.className='record-quantity';quantity.textContent='Quantidade: '+r.count;row.append(quantity);row.setAttribute('aria-label',row.getAttribute('aria-label')+' Quantidade: '+r.count);}attachRecordMenu(row,r.id);card.append(row);
+      row.append(dot,name,duration,time);if(timerOn(r)&&targetValid(r.targetMs)){const goal=document.createElement('span');goal.className='record-goal';goal.textContent='Timer: '+formatDuration(r.targetMs)+' · '+(measuredDuration(r)>=r.targetMs?'Alvo atingido':'Finalizado antes do alvo');row.append(goal);}if(hasCount(r)){const quantity=document.createElement('span');quantity.className='record-quantity';quantity.textContent='Quantidade: '+r.count;row.append(quantity);row.setAttribute('aria-label',row.getAttribute('aria-label')+' Quantidade: '+r.count);}attachRecordMenu(row,r.id);card.append(row);
     }
     section.append(header,card);list.append(section);
   }
@@ -269,6 +301,13 @@ $('back').addEventListener('click',()=>{if(view==='editor'&&editingId!==null)sho
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
 $('form').addEventListener('submit',e=>{e.preventDefault();const name=$('name').value.trim(),description=$('description').value.trim(),counterEnabled=$('counterEnabled').checked,timerEnabled=$('timerEnabled').checked;if(!name){$('name').setCustomValidity('Informe o nome da atividade.');$('name').reportValidity();return;}if(editingId===null){const id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);activities.push({id,name,description,counterEnabled,timerEnabled});save();selectedId=null;show('home');}else{const a=activities.find(x=>x.id===editingId);if(a){a.name=name;a.description=description;a.counterEnabled=counterEnabled;a.timerEnabled=timerEnabled;selectedId=a.id;save();show(editorReturn);}else show('home');}});
 function deleteActivity(id){const a=activities.find(x=>x.id===id);if(!a||activeFor(id))return false;if(!window.confirm('Excluir esta atividade? Os registros existentes serão preservados.'))return false;const next=activities.filter(x=>x.id!==id);try{localStorage.setItem(key,JSON.stringify(next));}catch(e){notify('Não foi possível excluir a atividade. Tente novamente.');return false;}activities=next;selectedId=null;notify('');return true;}
+function menuActivity(){return activities.find(a=>a.id===menuActivityId);}
+function showTimerSetup(open){const a=menuActivity();$('timerSetup').hidden=!open;$('executionMenu').hidden=open||!a||!timerOn(a)||!!activeFor(a.id);$('editActivityMenu').hidden=open;$('deleteActivityMenu').hidden=open;if(open){$('targetHours').value='0';$('targetMinutes').value='30';$('targetSeconds').value='0';$('targetSeconds').setCustomValidity('');$('targetHours').focus();}}
+$('startStopwatchMenu').addEventListener('click',()=>{const a=menuActivity();if(a&&timerOn(a)&&startActivity(a)){$('activityMenu').close();focusedActivityId=a.id;syncSelection();updateTimer();}});
+$('startTimerMenu').addEventListener('click',()=>{const a=menuActivity();if(a&&timerOn(a)&&!activeFor(a.id))showTimerSetup(true);});
+$('cancelTimerSetup').addEventListener('click',()=>showTimerSetup(false));
+for(const id of ['targetHours','targetMinutes','targetSeconds'])$(id).addEventListener('input',()=>$('targetSeconds').setCustomValidity(''));
+$('timerForm').addEventListener('submit',e=>{e.preventDefault();const a=menuActivity(),ms=(Number($('targetHours').value)*3600+Number($('targetMinutes').value)*60+Number($('targetSeconds').value))*1000;if(!targetValid(ms)){$('targetSeconds').setCustomValidity('Defina um tempo maior que zero.');$('targetSeconds').reportValidity();return;}if(a&&startActivity(a,ms)){$('activityMenu').close();focusedActivityId=a.id;syncSelection();updateTimer();}});
 $('closeActivityMenu').addEventListener('click',()=>$('activityMenu').close());
 $('activityMenu').addEventListener('click',e=>{if(e.target===$('activityMenu'))$('activityMenu').close();});
 $('activityMenu').addEventListener('close',()=>{if(!$('activityMenu').open)menuActivityId=null;});
