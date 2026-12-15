@@ -103,7 +103,7 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .timer-fields input{text-align:center;min-width:0}
 #timerForm{gap:12px}
 .timer-goal{font-size:12px;color:var(--muted);line-height:1.45;margin:4px 0 0;font-variant-numeric:tabular-nums}
-.record-goal{grid-column:2/4;grid-row:4;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.record-goal{grid-column:2/4;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -197,6 +197,7 @@ function timerState(start,target,now){const elapsed=Math.max(0,now-start);return
 function timerOn(item){return item?.timerEnabled!==false;}
 function validRecord(r){return !!r&&typeof r.id==='string'&&typeof r.activityId==='string'&&typeof r.name==='string'&&Number.isFinite(r.start)&&(r.timerEnabled===false||(Number.isFinite(r.end)&&r.end>=r.start));}
 function measuredDuration(r){return timerOn(r)?r.end-r.start:null;}
+function recordGoalText(r){if(!timerOn(r)||!targetValid(r.targetMs))return '';const delta=measuredDuration(r)-r.targetMs;const result=delta>=1000?'Excedente: '+formatDuration(delta):delta<0?'Restante: '+formatDuration(Math.ceil(-delta/1000)*1000):'Alvo atingido';return 'Alvo: '+formatDuration(r.targetMs)+' · '+result;}
 function newRecord(a,end,id,name){const r={id,activityId:a.activityId,name,start:a.start,timerEnabled:timerOn(a)};if(timerOn(a))r.end=end;if(timerOn(a)&&targetValid(a.targetMs))r.targetMs=a.targetMs;if(hasCount(a))r.count=a.count;return r;}
 function normalizeActive(value){const list=Array.isArray(value)?value:value?[value]:[];const seen=new Set();return list.filter(a=>{if(!a||typeof a.activityId!=='string'||typeof a.name!=='string'||!Number.isFinite(a.start)||seen.has(a.activityId))return false;seen.add(a.activityId);return true;});}
 function findActive(list,id){return list.find(a=>a.activityId===id)||null;}
@@ -224,7 +225,7 @@ let menuRecordId=null, menuActivityId=null, renderedDay=null, editorReturn='home
 const shortDate=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
 function relativeDay(ms,now=new Date()){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);return dayKey(ms)===dayKey(now)?'Hoje':dayKey(ms)===dayKey(yesterday)?'Ontem':dateFormat.format(new Date(ms));}
 function recordRange(r){if(!timerOn(r))return timeFormat.format(new Date(r.start));return timeFormat.format(new Date(r.start))+' – '+(dayKey(r.end)!==dayKey(r.start)?shortDate.format(new Date(r.end))+' · ':'')+timeFormat.format(new Date(r.end));}
-function openRecordMenu(id){const r=tracking.records.find(x=>x.id===id),dialog=$('recordMenu');if(!r||dialog.open)return;menuRecordId=id;$('recordMenuName').textContent=activityName(r);$('recordMenuMeta').textContent=(timerOn(r)?formatDuration(measuredDuration(r))+' · ':'')+recordRange(r)+' · '+relativeDay(r.start)+(hasCount(r)?' · Quantidade: '+r.count:'');dialog.showModal();}
+function openRecordMenu(id){const r=tracking.records.find(x=>x.id===id),dialog=$('recordMenu');if(!r||dialog.open)return;menuRecordId=id;$('recordMenuName').textContent=activityName(r);$('recordMenuMeta').textContent=(timerOn(r)?formatDuration(measuredDuration(r))+' · ':'')+recordRange(r)+' · '+relativeDay(r.start)+(hasCount(r)?' · Quantidade: '+r.count:'')+(recordGoalText(r)?'\n'+recordGoalText(r):'');dialog.showModal();}
 function attachLongPress(row,open,shortClick=null){
   let timer=null,origin=null,suppressed=false;
   const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;origin=null;row.classList.remove('holding');};
@@ -259,7 +260,7 @@ function renderRecords(){
       const name=document.createElement('span');name.className='record-name';name.textContent=activityName(r);
       const duration=document.createElement('span');duration.className='record-duration';duration.textContent=timerOn(r)?formatDuration(measuredDuration(r)):'';duration.hidden=!timerOn(r);
       const time=document.createElement('span');time.className='record-time';time.textContent=recordRange(r);
-      row.append(dot,name,duration,time);if(timerOn(r)&&targetValid(r.targetMs)){const goal=document.createElement('span');goal.className='record-goal';goal.textContent='Timer: '+formatDuration(r.targetMs)+' · '+(measuredDuration(r)>=r.targetMs?'Alvo atingido':'Finalizado antes do alvo');row.append(goal);}if(hasCount(r)){const quantity=document.createElement('span');quantity.className='record-quantity';quantity.textContent='Quantidade: '+r.count;row.append(quantity);row.setAttribute('aria-label',row.getAttribute('aria-label')+' Quantidade: '+r.count);}attachRecordMenu(row,r.id);card.append(row);
+      row.append(dot,name,duration,time);if(timerOn(r)&&targetValid(r.targetMs)){const goal=document.createElement('span');goal.className='record-goal';goal.textContent=recordGoalText(r);row.append(goal);row.setAttribute('aria-label',row.getAttribute('aria-label')+' '+goal.textContent);}if(hasCount(r)){const quantity=document.createElement('span');quantity.className='record-quantity';quantity.textContent='Quantidade: '+r.count;row.append(quantity);row.setAttribute('aria-label',row.getAttribute('aria-label')+' Quantidade: '+r.count);}attachRecordMenu(row,r.id);card.append(row);
     }
     section.append(header,card);list.append(section);
   }
