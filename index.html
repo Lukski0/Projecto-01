@@ -161,11 +161,6 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .execution-tools .counter-label{font-size:13px}
 .execution-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .execution-actions button{min-height:52px}
-.quick-summary{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin-bottom:8px;text-align:left;border-radius:9px}
-.quick-copy{display:grid;gap:3px;flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
-.quick-copy small{font-size:11px;color:var(--muted)}
-#quickValue{font-size:18px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
-.quick-summary svg{width:16px;height:16px;color:var(--muted);flex:none}
 
 /* Execução enxuta: o espaço pertence à medição em curso. */
 #execution{min-height:calc(100dvh - 190px);display:flex;flex-direction:column;justify-content:center;gap:24px;padding:12px 6px 24px}
@@ -189,6 +184,22 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .detail-play:hover{background:var(--accent)}
 .detail-record-heading{font-size:16px;font-weight:600;margin:24px 0 16px}
 #detailRecordList .record-time{font-size:14px;color:var(--fg);margin:0}
+
+.activity-row{border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:60px}
+.activity-row.is-running{border-color:var(--line)}
+.activity-row.is-selected{background:transparent}
+.activity-row .activity{min-height:60px}
+.activity-row .play{width:48px}
+#activities{gap:0}
+#execution{min-height:calc(100dvh - 120px);gap:32px;justify-content:center}
+.execution-tools .timer-copy{padding:24px 0}
+.execution-actions{display:flex;justify-content:center;gap:48px;border:0;padding:12px 0 20px}
+.execution-action{display:grid;justify-items:center;gap:8px;color:var(--muted);font-size:12px}
+.execution-action button{width:60px;height:60px;min-height:60px;border-radius:50%;display:grid;place-items:center}
+.execution-action button svg{width:26px;height:26px}
+.detail-head{padding:8px 0 20px}
+.detail-symbol{width:48px;height:48px;border:0;background:var(--hover)}
+#detailMeasurement:not(:disabled){color:var(--accent)}
 </style>
 </head>
 <body>
@@ -215,7 +226,7 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
       <button type="button" id="counterPlus" class="increment" aria-label="Aumentar contador">+</button>
     </div>
   </div>
-<div id="executionActions" class="execution-actions" hidden><button id="cancelMeasurement" type="button">× Cancelar</button><button id="finish" class="primary" type="button">■ Finalizar</button></div>
+<div id="executionActions" class="execution-actions" hidden><div class="execution-action"><button id="cancelMeasurement" type="button" aria-label="Cancelar medição"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button><span>Cancelar</span></div><div class="execution-action"><button id="finish" class="primary" type="button" aria-label="Finalizar e registrar"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button><span>Finalizar</span></div></div>
 </section>
 <section id="home" aria-label="Atividades"><ul id="activities"></ul><p id="empty">Nenhuma atividade.</p></section>
 <section id="records" hidden aria-label="Registros gerais"><div id="recordList"></div><p id="recordsEmpty" class="empty-records">Nenhum registro.</p></section>
@@ -280,7 +291,6 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 <p id="notice" role="status" hidden></p>
 </main>
 <div class="dock">
-  <button id="quickSummary" class="quick-summary" type="button" hidden><span class="quick-copy"><span id="quickName"></span><small id="quickStatus"></small></span><span id="quickValue"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   <nav aria-label="Navegação principal">
     <button id="activitiesTab" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Atividades</button>
     <button id="recordsTab" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.64 6.36M3 5v7h7M12 7v5l3 2"/></svg>Registros</button>
@@ -323,20 +333,19 @@ function startActivity(a,targetMs=null){if(activeFor(a.id))return false;if(targe
 function adjustCounter(delta){const a=activeFor(focusedActivityId);if(!hasCount(a))return;const count=changeCount(a.count,delta);if(count===a.count)return;if(storeTracking({...tracking,active:updateActiveCount(tracking.active,a.activityId,count)}))updateTimer();}
 function finishActivity(id){const a=activeFor(id);if(!a)return;const end=Date.now();if(timerOn(a)&&end<a.start){notify('O horário do aparelho está anterior ao início. Confira a data e a hora.');return;}const r=newRecord(a,end,uid(),activityName(a));if(storeTracking({active:removeActive(tracking.active,id),records:[...tracking.records,r]})){if(focusedActivityId===id)focusedActivityId=null;if(view==='execution'&&executionActivityId===id){show(executionReturn);renderRecords();}else{renderList();renderRecords();if(view==='activityDetail')renderActivityDetail();updateTimer();}}}
 function cancelActivity(id){const a=activeFor(id);if(!a)return;if(!window.confirm('Cancelar a medição de "'+activityName(a)+'"? O tempo e a quantidade desta execução não serão registrados.'))return;if(storeTracking({...tracking,active:removeActive(tracking.active,id)})){if(focusedActivityId===id)focusedActivityId=null;if(view==='execution'&&executionActivityId===id)show(executionReturn);else{renderList();if(view==='activityDetail')renderActivityDetail();updateTimer();}}}
+const openExecutionIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>';
+function startOrOpen(a){if(activeFor(a.id)||startActivity(a)){selectMeasurement(a.id);}else if(view==='activityDetail'){renderActivityDetail();updateTimer();}}
 function selectMeasurement(id){if(!activeFor(id))return;executionReturn=view==='activityDetail'?'activityDetail':'home';executionActivityId=id;focusedActivityId=id;show('execution');window.scrollTo(0,0);}
 function openActivityDetail(id){if(!activities.some(a=>a.id===id))return;detailActivityId=id;show('activityDetail');window.scrollTo(0,0);}
 function renderActivityDetail(){const a=activities.find(x=>x.id===detailActivityId);if(!a)return;$('activityDetailName').textContent=a.name;renderRecords(true);updateDetailControls();}
-function updateDetailControls(){if(view!=='activityDetail')return;const a=activities.find(x=>x.id===detailActivityId);if(!a)return;const running=activeFor(a.id),instant=!timerOn(a)&&!a.counterEnabled;const b=$('detailPlay');const mode=running?'stop':instant?'instant':'play';if(b.dataset.mode!==mode){b.dataset.mode=mode;b.innerHTML=running?stopIcon:instant?instantIcon:playIcon;}b.setAttribute('aria-label',running?'Finalizar':instant?'Registrar':'Iniciar');const control=$('detailMeasurement');control.disabled=!running;if(running){const state=timerState(running.start,running.targetMs,Date.now());control.textContent=(timerOn(running)?(targetValid(running.targetMs)?'Timer · ':'Cronômetro · ')+(targetValid(running.targetMs)&&state.reached?'+':'')+formatDuration(state.ms):'Contador · '+(running.count??0))+' ›';}else control.textContent=[timerOn(a)?'Cronômetro':null,a.counterEnabled?'Contador':null].filter(Boolean).join(' · ')||'Registro instantâneo';}
+function updateDetailControls(){if(view!=='activityDetail')return;const a=activities.find(x=>x.id===detailActivityId);if(!a)return;const running=activeFor(a.id),instant=!timerOn(a)&&!a.counterEnabled;const b=$('detailPlay');const mode=running?'stop':instant?'instant':'play';if(b.dataset.mode!==mode){b.dataset.mode=mode;b.innerHTML=running?openExecutionIcon:instant?instantIcon:playIcon;}b.setAttribute('aria-label',running?'Abrir execução':instant?'Registrar':'Iniciar');const control=$('detailMeasurement');control.disabled=!running;if(running){const state=timerState(running.start,running.targetMs,Date.now());control.textContent=(timerOn(running)?(targetValid(running.targetMs)?'Timer · ':'Cronômetro · ')+(targetValid(running.targetMs)&&state.reached?'+':'')+formatDuration(state.ms):'Contador · '+(running.count??0))+' ›';}else control.textContent=[timerOn(a)?'Cronômetro':null,a.counterEnabled?'Contador':null].filter(Boolean).join(' · ')||'Registro instantâneo';}
 function syncSelection(){for(const row of $('activities').children){const selected=row.dataset.activityId===focusedActivityId&&!!activeFor(focusedActivityId);row.classList.toggle('is-selected',selected);row.querySelector('.activity').setAttribute('aria-pressed',String(selected));}}
 const notifiedTargets=new Set();
 function checkTargets(){const current=new Set();for(const a of tracking.active){if(!timerOn(a)||!targetValid(a.targetMs))continue;const id=a.activityId+':'+a.start;current.add(id);if(Date.now()-a.start>=a.targetMs&&!notifiedTargets.has(id)){notifiedTargets.add(id);notify(activityName(a)+': tempo definido atingido. A atividade continua em andamento.');if(!document.hidden&&typeof navigator.vibrate==='function')try{navigator.vibrate([150,80,150]);}catch(_){} }}for(const id of notifiedTargets)if(!current.has(id))notifiedTargets.delete(id);}
-function updateTimer(){checkTargets();updateDetailControls();const detail=view==='execution',a=activeFor(focusedActivityId);const quick=!detail&&view==='home'&&!!a;
-$('quickSummary').hidden=!quick;
-if(quick){$('quickName').textContent=activityName(a);const state=timerState(a.start,a.targetMs,Date.now());$('quickValue').textContent=timerOn(a)?(targetValid(a.targetMs)&&state.reached?'+':'')+formatDuration(state.ms):hasCount(a)?'×'+a.count:'';$('quickStatus').textContent=targetValid(a.targetMs)?(state.reached?'Tempo excedente':'Tempo restante'):'Em andamento';}
-$('executionActions').hidden=!detail||!a;
+function updateTimer(){checkTargets();updateDetailControls();const detail=view==='execution',a=activeFor(focusedActivityId);$('executionActions').hidden=!detail||!a;
 
 $('activeTimer').hidden=!detail||!a;
-const main=document.querySelector('main'),counting=hasCount(a);main.classList.toggle('running',quick);main.classList.remove('counting');
+const main=document.querySelector('main'),counting=hasCount(a);main.classList.remove('running');main.classList.remove('counting');
 if(detail&&a){$('executionStarted').textContent='Iniciado às '+timeFormat.format(new Date(a.start));$('executionTime').hidden=!timerOn(a);$('execution').classList.toggle('counter-only',!timerOn(a));}$('counterPanel').hidden=!counting;$('timerValue').hidden=!a||!timerOn(a);if(!a)return;if(counting){const value=String(a.count);if($('counterValue').textContent!==value)$('counterValue').textContent=value;$('counterMinus').disabled=a.count===0;$('counterPlus').disabled=a.count===Number.MAX_SAFE_INTEGER;}$('timerName').textContent=activityName(a);const isTarget=timerOn(a)&&targetValid(a.targetMs),state=timerState(a.start,a.targetMs,Date.now());$('timerCaption').textContent=isTarget?(state.reached?'Alvo atingido · tempo excedente':'Timer · tempo restante'):'Atividade em andamento';$('timerGoal').hidden=!isTarget;$('timerGoal').textContent=isTarget?'Alvo: '+formatDuration(a.targetMs)+(state.reached?' · Total: '+formatDuration(state.elapsed):''):'';if(!timerOn(a))return;const s=Math.floor(state.ms/1000),parts=formatDuration(state.ms).split(':'),active=s===0?2:s%3600===0?0:s%60===0?1:2;const value=$('timerValue'),signature=parts.join(':')+'-'+active+'-'+state.reached;if(value.dataset.signature!==signature){value.replaceChildren();parts.forEach((p,i)=>{if(i)value.append(document.createTextNode(':'));const span=document.createElement('span');span.textContent=p;if(i===active)span.className='highlight';value.append(span);});value.dataset.signature=signature;}}
 const dateFormat=new Intl.DateTimeFormat('pt-BR',{dateStyle:'long'}),timeFormat=new Intl.DateTimeFormat('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function dayKey(ms){const d=new Date(ms);return [d.getFullYear(),d.getMonth(),d.getDate()].join('-');}
@@ -407,7 +416,7 @@ function notify(message){$('notice').hidden=!message;$('notice').textContent=mes
 function load(){try{const raw=localStorage.getItem(key);if(raw!==null){const saved=JSON.parse(raw);if(Array.isArray(saved))activities=saved.filter(a=>a&&typeof a.id==='string'&&typeof a.name==='string').map(a=>({id:a.id,name:a.name,description:typeof a.description==='string'?a.description:'',counterEnabled:a.counterEnabled===true,timerEnabled:timerOn(a)}));}else{const old=JSON.parse(localStorage.getItem('timetakers-task-lab-v1')||'[]');if(Array.isArray(old)){activities=old.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').map(t=>({id:t.id,name:t.name,description:'',counterEnabled:false,timerEnabled:true}));save();}}}catch(e){notify('Não foi possível ler os dados salvos.');}}
 function save(){try{localStorage.setItem(key,JSON.stringify(activities));notify('');}catch(e){notify('Não foi possível salvar neste navegador. As alterações podem ser perdidas.');}}
 function selected(){return activities.find(a=>a.id===selectedId);}
-function show(next){if(drag)endDrag(false);if(next==='activityDetail'&&!activities.some(a=>a.id===detailActivityId))next='home';if(next==='execution'&&!activeFor(executionActivityId))next='home';if(next==='recordEditor'&&!tracking.records.some(r=>r.id===menuRecordId))next=recordReturn;view=next;$('activityDetail').hidden=next!=='activityDetail';$('detailEdit').hidden=next!=='activityDetail';$('execution').hidden=next!=='execution';$('recordEditor').hidden=next!=='recordEditor';$('saveRecord').hidden=next!=='recordEditor';$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='recordEditor'?'Editar registro':next==='activityDetail'?'Atividade':next==='execution'?(activities.find(a=>a.id===executionActivityId)?.name||'Atividade'):editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'&&next!=='recordEditor'],['recordsTab',next==='records'||next==='recordEditor']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();if(next==='activityDetail'){focusedActivityId=activeFor(detailActivityId)?detailActivityId:null;renderActivityDetail();}if(next==='execution'){focusedActivityId=activeFor(executionActivityId)?executionActivityId:null;syncSelection();}updateTimer();}
+function show(next){if(drag)endDrag(false);if(next==='activityDetail'&&!activities.some(a=>a.id===detailActivityId))next='home';if(next==='execution'&&!activeFor(executionActivityId))next='home';if(next==='recordEditor'&&!tracking.records.some(r=>r.id===menuRecordId))next=recordReturn;view=next;document.querySelector('.dock').hidden=next!=='home'&&next!=='records';$('activityDetail').hidden=next!=='activityDetail';$('detailEdit').hidden=next!=='activityDetail';$('execution').hidden=next!=='execution';$('recordEditor').hidden=next!=='recordEditor';$('saveRecord').hidden=next!=='recordEditor';$('home').hidden=next!=='home';$('records').hidden=next!=='records';$('editor').hidden=next!=='editor';$('back').hidden=next==='home'||next==='records';$('info').hidden=next!=='home';$('add').hidden=next!=='home';$('heading').textContent=next==='home'?'Atividades':next==='records'?'Registros':next==='recordEditor'?'Editar registro':next==='activityDetail'?'Atividade':next==='execution'?(activities.find(a=>a.id===executionActivityId)?.name||'Atividade'):editingId===null?'Nova atividade':'Editar atividade';for(const [id,active] of [['activitiesTab',next!=='records'&&next!=='recordEditor'],['recordsTab',next==='records'||next==='recordEditor']]){if(active)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(next==='home')renderList();if(next==='records')renderRecords();if(next==='activityDetail'){focusedActivityId=activeFor(detailActivityId)?detailActivityId:null;renderActivityDetail();}if(next==='execution'){focusedActivityId=activeFor(executionActivityId)?executionActivityId:null;syncSelection();}updateTimer();}
 let drag=null,dragFrame=0;
 const handleIcon='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/></svg>';
 function reorderByIds(items,ids){if(ids.length!==items.length||new Set(ids).size!==ids.length)return null;const byId=new Map(items.map(a=>[a.id,a]));if(ids.some(id=>!byId.has(id)))return null;return ids.map(id=>byId.get(id));}
@@ -425,7 +434,7 @@ function renderList(){
     const b=document.createElement('button');b.type='button';b.className='activity';b.innerHTML='<svg class="dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg><span></span>';b.querySelector('span').textContent=a.name;b.setAttribute('aria-label',a.name+'. Toque para abrir a atividade. Pressione e segure para opções.');b.setAttribute('aria-haspopup','dialog');attachLongPress(b,()=>openActivityMenu(a.id),()=>openActivityDetail(a.id));
     const running=!!activeFor(a.id);li.className='activity-row'+(running?' is-running':'');
     const handle=document.createElement('button');handle.type='button';handle.className='icon reorder-handle';handle.innerHTML=handleIcon;handle.setAttribute('aria-label','Reordenar '+a.name+'. Arraste ou use as setas para cima e para baixo.');handle.title='Arraste para reordenar';handle.addEventListener('pointerdown',e=>beginDrag(e,li));handle.addEventListener('keydown',e=>moveWithKeyboard(e,a.id));handle.addEventListener('contextmenu',e=>e.preventDefault());
-    const play=document.createElement('button');play.type='button';play.className='icon play';const instant=!timerOn(a)&&!a.counterEnabled;play.innerHTML=running?stopIcon:instant?instantIcon:playIcon;play.setAttribute('aria-label',(running?'Finalizar ':instant?'Registrar ':'Iniciar ')+a.name);play.addEventListener('click',()=>activeFor(a.id)?finishActivity(a.id):startActivity(a));li.append(handle,b,play);list.append(li);
+    const play=document.createElement('button');play.type='button';play.className='icon play';const instant=!timerOn(a)&&!a.counterEnabled;play.innerHTML=running?openExecutionIcon:instant?instantIcon:playIcon;play.setAttribute('aria-label',(running?'Abrir execução de ':instant?'Registrar ':'Iniciar ')+a.name);play.addEventListener('click',()=>startOrOpen(a));li.append(handle,b,play);list.append(li);
   }
   syncSelection();
 }
@@ -457,9 +466,8 @@ $('closeInfo').addEventListener('click',()=>$('infoDialog').close());
 $('activitiesTab').addEventListener('click',()=>show('home'));
 $('recordsTab').addEventListener('click',()=>show('records'));
 $('detailEdit').addEventListener('click',()=>{const a=activities.find(x=>x.id===detailActivityId);if(a)openEditor(a,'activityDetail');});
-$('detailPlay').addEventListener('click',()=>{const a=activities.find(x=>x.id===detailActivityId);if(!a)return;if(activeFor(a.id))finishActivity(a.id);else{if(startActivity(a))focusedActivityId=a.id;renderActivityDetail();updateTimer();}});
+$('detailPlay').addEventListener('click',()=>{const a=activities.find(x=>x.id===detailActivityId);if(a)startOrOpen(a);});
 $('detailMeasurement').addEventListener('click',()=>selectMeasurement(detailActivityId));
-$('quickSummary').addEventListener('click',()=>{if(focusedActivityId)selectMeasurement(focusedActivityId);});
 $('finish').addEventListener('click',()=>finishActivity(focusedActivityId));
 $('cancelMeasurement').addEventListener('click',()=>cancelActivity(focusedActivityId));
 $('counterMinus').addEventListener('click',()=>adjustCounter(-1));
