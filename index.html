@@ -200,6 +200,10 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .detail-head{padding:8px 0 20px}
 .detail-symbol{width:48px;height:48px;border:0;background:var(--hover)}
 #detailMeasurement:not(:disabled){color:var(--accent)}
+.detail-tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-bottom:20px}
+.detail-tabs button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;font-size:14px;color:var(--muted);padding:12px 6px}
+.detail-tabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+#detailOverview{min-height:160px}
 </style>
 </head>
 <body>
@@ -214,8 +218,9 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 </header>
 <section id="activityDetail" hidden aria-label="Atividade">
 <div class="detail-head"><span class="detail-symbol" aria-hidden="true"><span></span></span><div class="detail-main"><h2 id="activityDetailName"></h2><button id="detailMeasurement" type="button"></button></div><button id="detailPlay" class="icon detail-play" type="button" aria-label="Iniciar"></button></div>
-<h2 class="detail-record-heading">Registros</h2>
-<div id="detailRecordList"></div><p id="detailRecordsEmpty" class="empty-records">Nenhum registro.</p>
+<div class="detail-tabs" role="tablist" aria-label="Seções da atividade"><button id="detailOverviewTab" role="tab" type="button" aria-selected="true" aria-controls="detailOverview">Visão geral</button><button id="detailRecordsTab" role="tab" type="button" aria-selected="false" aria-controls="detailRecordsPanel" tabindex="-1">Registros</button></div>
+<div id="detailOverview" role="tabpanel" aria-labelledby="detailOverviewTab"></div>
+<div id="detailRecordsPanel" role="tabpanel" aria-labelledby="detailRecordsTab" hidden><div id="detailRecordList"></div><p id="detailRecordsEmpty" class="empty-records">Nenhum registro.</p></div>
 </section>
 <section id="execution" hidden aria-label="Execução da atividade">
   <div class="execution-tools" id="activeTimer" hidden>
@@ -336,7 +341,8 @@ function cancelActivity(id){const a=activeFor(id);if(!a)return;if(!window.confir
 const openExecutionIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>';
 function startOrOpen(a){if(activeFor(a.id)||startActivity(a)){selectMeasurement(a.id);}else if(view==='activityDetail'){renderActivityDetail();updateTimer();}}
 function selectMeasurement(id){if(!activeFor(id))return;executionReturn=view==='activityDetail'?'activityDetail':'home';executionActivityId=id;focusedActivityId=id;show('execution');window.scrollTo(0,0);}
-function openActivityDetail(id){if(!activities.some(a=>a.id===id))return;detailActivityId=id;show('activityDetail');window.scrollTo(0,0);}
+function openActivityDetail(id){if(!activities.some(a=>a.id===id))return;detailActivityId=id;setDetailTab('overview');show('activityDetail');window.scrollTo(0,0);}
+function setDetailTab(tab){const overview=tab==='overview';$('detailOverview').hidden=!overview;$('detailRecordsPanel').hidden=overview;for(const [id,selected] of [['detailOverviewTab',overview],['detailRecordsTab',!overview]]){$(id).setAttribute('aria-selected',String(selected));$(id).tabIndex=selected?0:-1;}}
 function renderActivityDetail(){const a=activities.find(x=>x.id===detailActivityId);if(!a)return;$('activityDetailName').textContent=a.name;renderRecords(true);updateDetailControls();}
 function updateDetailControls(){if(view!=='activityDetail')return;const a=activities.find(x=>x.id===detailActivityId);if(!a)return;const running=activeFor(a.id),instant=!timerOn(a)&&!a.counterEnabled;const b=$('detailPlay');const mode=running?'stop':instant?'instant':'play';if(b.dataset.mode!==mode){b.dataset.mode=mode;b.innerHTML=running?openExecutionIcon:instant?instantIcon:playIcon;}b.setAttribute('aria-label',running?'Abrir execução':instant?'Registrar':'Iniciar');const control=$('detailMeasurement');control.disabled=!running;if(running){const state=timerState(running.start,running.targetMs,Date.now());control.textContent=(timerOn(running)?(targetValid(running.targetMs)?'Timer · ':'Cronômetro · ')+(targetValid(running.targetMs)&&state.reached?'+':'')+formatDuration(state.ms):'Contador · '+(running.count??0))+' ›';}else control.textContent=[timerOn(a)?'Cronômetro':null,a.counterEnabled?'Contador':null].filter(Boolean).join(' · ')||'Registro instantâneo';}
 function syncSelection(){for(const row of $('activities').children){const selected=row.dataset.activityId===focusedActivityId&&!!activeFor(focusedActivityId);row.classList.toggle('is-selected',selected);row.querySelector('.activity').setAttribute('aria-pressed',String(selected));}}
@@ -465,6 +471,9 @@ $('info').addEventListener('click',()=>$('infoDialog').showModal());
 $('closeInfo').addEventListener('click',()=>$('infoDialog').close());
 $('activitiesTab').addEventListener('click',()=>show('home'));
 $('recordsTab').addEventListener('click',()=>show('records'));
+$('detailOverviewTab').addEventListener('click',()=>setDetailTab('overview'));
+$('detailRecordsTab').addEventListener('click',()=>setDetailTab('records'));
+for(const id of ['detailOverviewTab','detailRecordsTab'])$(id).addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const overview=e.key==='Home'||(e.key!=='End'&&id==='detailRecordsTab');setDetailTab(overview?'overview':'records');$(overview?'detailOverviewTab':'detailRecordsTab').focus();});
 $('detailEdit').addEventListener('click',()=>{const a=activities.find(x=>x.id===detailActivityId);if(a)openEditor(a,'activityDetail');});
 $('detailPlay').addEventListener('click',()=>{const a=activities.find(x=>x.id===detailActivityId);if(a)startOrOpen(a);});
 $('detailMeasurement').addEventListener('click',()=>selectMeasurement(detailActivityId));
