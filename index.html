@@ -124,6 +124,10 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 .record-quantity,.record-timer-marker{font-size:11px;color:var(--muted);line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .record-timer-marker{font-size:10px}
 @media(max-width:360px){.record-row{gap:6px}.record-card{padding:0 2px}.record-name,.record-duration{font-size:13px}.record-metrics{max-width:100px}}
+
+.cancel-measurement{color:var(--muted);flex:none}
+.active-timer{column-gap:8px}
+@media(max-width:360px){.active-timer{padding-left:8px;padding-right:8px;column-gap:5px}.active-timer .cancel-measurement,.active-timer .finish{width:44px}}
 </style>
 </head>
 <body>
@@ -188,6 +192,7 @@ main.running.counting{padding-bottom:calc(290px + env(safe-area-inset-bottom,0px
 <div class="dock">
   <div class="active-timer" id="activeTimer" hidden>
     <div class="timer-copy"><div class="timer-caption" id="timerCaption">Atividade em andamento</div><div class="timer-name" id="timerName"></div><div class="timer-value" id="timerValue">00:00:00</div><div id="timerGoal" class="timer-goal" hidden></div></div>
+    <button id="cancelMeasurement" class="icon cancel-measurement" type="button" aria-label="Cancelar medição sem salvar" title="Cancelar sem salvar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     <button id="finish" class="icon finish" type="button" aria-label="Finalizar e salvar registro" title="Finalizar e salvar registro"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
     <div class="counter-panel" id="counterPanel" hidden>
       <button type="button" id="counterMinus" aria-label="Diminuir contador">−</button>
@@ -234,6 +239,7 @@ function changeCount(count,delta){return Math.min(Number.MAX_SAFE_INTEGER,Math.m
 function startActivity(a,targetMs=null){if(activeFor(a.id))return false;if(targetMs!==null&&(!timerOn(a)||!targetValid(targetMs)))return false;const active={activityId:a.id,name:a.name,start:Date.now(),timerEnabled:timerOn(a)};if(targetValid(targetMs))active.targetMs=targetMs;if(a.counterEnabled)active.count=0;if(!timerOn(active)&&!hasCount(active)){const r=newRecord(active,active.start,uid(),a.name);if(storeTracking({...tracking,records:[...tracking.records,r]})){renderRecords();notify('Registro salvo.');}return;}if(storeTracking({...tracking,active:addActive(tracking.active,active)})){renderList();updateTimer();return true;}return false;}
 function adjustCounter(delta){const a=activeFor(focusedActivityId);if(!hasCount(a))return;const count=changeCount(a.count,delta);if(count===a.count)return;if(storeTracking({...tracking,active:updateActiveCount(tracking.active,a.activityId,count)}))updateTimer();}
 function finishActivity(id){const a=activeFor(id);if(!a)return;const end=Date.now();if(timerOn(a)&&end<a.start){notify('O horário do aparelho está anterior ao início. Confira a data e a hora.');return;}const r=newRecord(a,end,uid(),activityName(a));if(storeTracking({active:removeActive(tracking.active,id),records:[...tracking.records,r]})){if(focusedActivityId===id)focusedActivityId=null;renderList();renderRecords();updateTimer();}}
+function cancelActivity(id){const a=activeFor(id);if(!a)return;if(!window.confirm('Cancelar a medição de "'+activityName(a)+'"? O tempo e a quantidade desta execução não serão registrados.'))return;if(storeTracking({...tracking,active:removeActive(tracking.active,id)})){if(focusedActivityId===id)focusedActivityId=null;renderList();updateTimer();}}
 function selectMeasurement(id){focusedActivityId=activeFor(id)&&focusedActivityId!==id?id:null;syncSelection();updateTimer();}
 function syncSelection(){for(const row of $('activities').children){const selected=row.dataset.activityId===focusedActivityId&&!!activeFor(focusedActivityId);row.classList.toggle('is-selected',selected);row.querySelector('.activity').setAttribute('aria-pressed',String(selected));}}
 const notifiedTargets=new Set();
@@ -346,6 +352,7 @@ $('closeInfo').addEventListener('click',()=>$('infoDialog').close());
 $('activitiesTab').addEventListener('click',()=>show('home'));
 $('recordsTab').addEventListener('click',()=>show('records'));
 $('finish').addEventListener('click',()=>finishActivity(focusedActivityId));
+$('cancelMeasurement').addEventListener('click',()=>cancelActivity(focusedActivityId));
 $('counterMinus').addEventListener('click',()=>adjustCounter(-1));
 $('counterPlus').addEventListener('click',()=>adjustCounter(1));
 $('closeRecordMenu').addEventListener('click',()=>$('recordMenu').close());
